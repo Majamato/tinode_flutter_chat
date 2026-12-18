@@ -7,8 +7,10 @@ import 'package:tinode_flutter_chat/src/offline/data/call_log.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/push/data/port_names.dart';
+import 'package:tinode_flutter_chat/src/push/data/push_needs_link.dart';
 import 'package:tinode_flutter_chat/src/push/data/push_relay_port.dart';
 import 'package:tinode_flutter_chat/src/push/data/stored_push_names.dart';
+import 'package:tinode_flutter_chat/src/push/domain/push_notifies.dart';
 import 'package:tinode_flutter_chat/src/push/domain/tinode_push_names.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 
@@ -24,7 +26,7 @@ const pushNamesTimeout = Duration(seconds: 2);
 /// cache and marked received while its chat is attached, so its sender
 /// sees it delivered and the chat shows it offline; a read marker is kept;
 /// a chat the cache lacks is fetched. Then it returns the names the
-/// notification can show.
+/// notification can show, and whether to show one.
 ///
 /// It works for the user who last logged in to [config]'s server, with
 /// their [token]. While the app lives in this process its own session does
@@ -71,7 +73,7 @@ Future<TinodePushNames?> handleMessagePush(
   try {
     await () async {
       final opened = store = await storeOpener.open(server, user!);
-      if (!await _needsLink(opened, push)) {
+      if (!await pushNeedsLink(opened, push)) {
         if (push case ReadPush(:final topic, seq: final seq?)) {
           await opened.advanceChat(topic, read: seq);
         }
@@ -94,16 +96,21 @@ Future<TinodePushNames?> handleMessagePush(
   } on Object catch (e, stackTrace) {
     _log('Could not fetch what a push announced', e, stackTrace);
   }
+  final unnamed = TinodePushNames(
+    notify: pushNotifies(push, me: user, obeySilent: true),
+  );
   try {
     return switch (store) {
       final store? => await storedPushNames(
         store,
         push,
+        me: user,
+        obeySilent: true,
       ).timeout(pushNamesTimeout),
-      null => const TinodePushNames(),
+      null => unnamed,
     };
   } on Object {
-    return const TinodePushNames();
+    return unnamed;
   } finally {
     await _closeQuietly(session, remote, store, calls);
   }
@@ -111,7 +118,7 @@ Future<TinodePushNames?> handleMessagePush(
 
 /// The names the cache of the user who last logged in to [server] gives a
 /// notification of [push], read at once and without the server; null with
-/// no such user, or a cache that can't be read in time.
+/// no such user. A cache that can't be read in time names nothing.
 Future<TinodePushNames?> cachedPushNames(
   TinodePush push, {
   required Uri server,
@@ -125,13 +132,13 @@ Future<TinodePushNames?> cachedPushNames(
       }
       final store = await storeOpener.open(server, user);
       try {
-        return await storedPushNames(store, push);
+        return await storedPushNames(store, push, me: user, obeySilent: true);
       } finally {
         await store.close();
       }
     }().timeout(pushNamesTimeout);
   } on Object {
-    return null;
+    return TinodePushNames(notify: pushNotifies(push, obeySilent: true));
   }
 }
 
@@ -140,16 +147,6 @@ bool _handles(TinodePush push) => switch (push) {
   ReadPush(seq: _?) || SubscriptionPush() => true,
   _ => false,
 };
-
-/// Whether [push] needs the server: a message the cache hasn't marked
-/// received, or a chat it lacks.
-Future<bool> _needsLink(ChatStore store, TinodePush push) async =>
-    switch (push) {
-      MessagePush(:final topic, seq: final seq?) =>
-        ((await store.chat(topic))?.received ?? 0) < seq,
-      SubscriptionPush(:final topic) => await store.chat(topic) == null,
-      _ => false,
-    };
 
 Future<void> _closeQuietly(
   CachedTinodeSession? session,

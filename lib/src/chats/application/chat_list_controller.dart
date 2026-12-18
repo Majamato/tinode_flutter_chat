@@ -7,6 +7,7 @@ import 'package:tinode_flutter_chat/src/chats/domain/chat_list_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_summary.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/uncounted_seqs.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/shared/application/build_lifetime.dart';
@@ -38,6 +39,9 @@ part 'chat_list_controller.g.dart';
 /// or declined: as they arrive live, and for those that came as `pres
 /// msg`, which doesn't tell, once the cache has them.
 ///
+/// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
+/// for one whose first message still waits in the outbox.
+///
 /// It subscribes to the streams before loading, so nothing that arrives
 /// during the load is lost. Offline, the cached list stays as it is.
 @Riverpod(keepAlive: true)
@@ -52,6 +56,10 @@ class ChatListController extends _$ChatListController {
   /// Each chat's `ChatSummary.uncountedSeqs`, kept apart since the list is
   /// rebuilt from subscriptions, which don't have them.
   var _uncounted = <String, Set<int>>{};
+
+  /// The chats with a message in the outbox (`ChatSummary.hasUnsent`), kept
+  /// apart likewise.
+  final _unsent = <String>{};
 
   /// The chats to read [_uncounted] of again.
   final _changed = <String>{};
@@ -68,6 +76,7 @@ class ChatListController extends _$ChatListController {
 
     _attachedMe = false;
     _uncounted = {};
+    _unsent.clear();
     _changed.clear();
     final subscriptions = [
       session.presence
@@ -82,6 +91,7 @@ class ChatListController extends _$ChatListController {
         }
         _changed.add(topic);
       }),
+      session.outbox.listen((event) => _onOutbox(session, event, lifetime)),
       // Presence missed while the link was down is never replayed.
       session.statusChanges
           .where((s) => s is Connected)
@@ -114,6 +124,17 @@ class ChatListController extends _$ChatListController {
     }
   }
 
+  /// Shows the chat [topic] as the cache has it, e.g. once a push was
+  /// fetched with the link down, when no presence tells.
+  Future<void> showStored(String topic) async {
+    final lifetime = _lifetime;
+    final stored = await _session?.storedChatList();
+    final chat = stored?.where((chat) => chat.topic == topic).firstOrNull;
+    if (chat != null && lifetime.isActive) {
+      _put(chat);
+    }
+  }
+
   /// The chat [topic] is gone for this user: deleted, or left.
   void remove(String topic) => state = state.without(topic);
 
@@ -130,6 +151,13 @@ class ChatListController extends _$ChatListController {
     try {
       final cached = await session.storedChatList();
       final updates = await session.storedUncountedSeqs();
+      for (final Subscription(:topic!) in cached.where(
+        (chat) => !ChatSummary.fromSubscription(chat).isListed,
+      )) {
+        if ((await session.storedOutgoing(topic)).isNotEmpty) {
+          _unsent.add(topic);
+        }
+      }
       if (lifetime.isActive) {
         // A chat read again meanwhile is newer than this first read.
         _uncounted = {...updates, ..._uncounted};
@@ -172,8 +200,13 @@ class ChatListController extends _$ChatListController {
   ) async {
     try {
       final chat = await session.chat(topic);
-      if (chat != null && lifetime.isActive) {
+      if (!lifetime.isActive) {
+        return;
+      }
+      if (chat != null) {
         _put(chat);
+      } else if (TopicKind.of(topic) == TopicKind.group) {
+        state = state.update(topic, (chat) => chat.asFormer());
       }
     } on Object {
       // The next sync brings it.
@@ -190,9 +223,42 @@ class ChatListController extends _$ChatListController {
     });
   }
 
-  ChatSummary _summary(Subscription chat) => ChatSummary.fromSubscription(
-    chat,
-  ).withUncounted(_uncounted[chat.topic] ?? const {});
+  ChatSummary _summary(Subscription chat) => ChatSummary.fromSubscription(chat)
+      .withUncounted(_uncounted[chat.topic] ?? const {})
+      .withUnsent(unsent: _unsent.contains(chat.topic));
+
+  /// Keeps `ChatSummary.hasUnsent`, as far as it decides whether a chat
+  /// shows.
+  void _onOutbox(
+    ChatSession session,
+    OutboxEvent event,
+    BuildLifetime lifetime,
+  ) {
+    final topic = event.topic;
+    switch (event) {
+      case OutgoingChanged():
+        if (!(state.byTopic[topic]?.isListed ?? false) && _unsent.add(topic)) {
+          state = state.update(topic, (chat) => chat.withUnsent(unsent: true));
+        }
+      case OutgoingSent() || OutgoingDiscarded():
+        if (_unsent.contains(topic)) {
+          unawaited(_reloadUnsent(session, topic, lifetime));
+        }
+      case UploadProgress() || CompressProgress():
+        break;
+    }
+  }
+
+  Future<void> _reloadUnsent(
+    ChatSession session,
+    String topic,
+    BuildLifetime lifetime,
+  ) async {
+    final waiting = await session.storedOutgoing(topic);
+    if (lifetime.isActive && waiting.isEmpty && _unsent.remove(topic)) {
+      state = state.update(topic, (chat) => chat.withUnsent(unsent: false));
+    }
+  }
 
   Future<void> _reloadUncounted(
     ChatSession session,
@@ -245,8 +311,13 @@ class ChatListController extends _$ChatListController {
         // Read on another of the user's devices.
         markRead(topic, seq);
       case (PresenceEvent.gone, _):
-        // Deleted, or the user left or was removed, maybe elsewhere.
-        remove(topic);
+        // Deleted, or the user left or was removed, maybe elsewhere. A
+        // group stays to be read.
+        if (TopicKind.of(topic) == TopicKind.group) {
+          state = state.update(topic, (chat) => chat.asFormer());
+        } else {
+          remove(topic);
+        }
       case (PresenceEvent.online || PresenceEvent.offline, _):
         state = state.update(
           topic,

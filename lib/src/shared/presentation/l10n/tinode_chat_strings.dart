@@ -56,6 +56,7 @@ class TinodeChatStrings {
     this.yesterday = 'Yesterday',
     this.backToChats = 'Back to chats',
     this.readOnly = 'Only admins can post here.',
+    this.formerGroup = "You're no longer in this group.",
     this.unreachable = 'Cannot reach the chat server.',
     this.connectionLost = 'The connection to the chat server was lost.',
     this.badCredentials = 'Wrong login or password.',
@@ -234,6 +235,8 @@ class TinodeChatStrings {
     this.deleteChat = 'Delete chat',
     this.deleteChatConfirmTitle = 'Delete this chat?',
     this.deleteChatConfirm = 'Its messages are deleted for you only.',
+    this.deleteFormerGroupConfirm =
+        "Its messages are deleted from this device. You can't get them back.",
     this.deleteGroup = 'Delete group',
     this.deleteGroupConfirmTitle = 'Delete this group?',
     this.deleteGroupConfirm =
@@ -328,6 +331,7 @@ class TinodeChatStrings {
     this.yesterday = 'Ayer',
     this.backToChats = 'Volver a los chats',
     this.readOnly = 'Solo los administradores pueden publicar aquí.',
+    this.formerGroup = 'Ya no estás en este grupo.',
     this.unreachable = 'No se puede conectar con el servidor de chat.',
     this.connectionLost = 'Se perdió la conexión con el servidor de chat.',
     this.badCredentials = 'Usuario o contraseña incorrectos.',
@@ -508,6 +512,8 @@ class TinodeChatStrings {
     this.deleteChat = 'Eliminar chat',
     this.deleteChatConfirmTitle = '¿Eliminar este chat?',
     this.deleteChatConfirm = 'Sus mensajes se eliminan solo para ti.',
+    this.deleteFormerGroupConfirm =
+        'Sus mensajes se eliminan de este dispositivo. No podrás recuperarlos.',
     this.deleteGroup = 'Eliminar grupo',
     this.deleteGroupConfirmTitle = '¿Eliminar este grupo?',
     this.deleteGroupConfirm =
@@ -605,6 +611,7 @@ class TinodeChatStrings {
     this.yesterday = 'Hier',
     this.backToChats = 'Retour aux discussions',
     this.readOnly = 'Seuls les administrateurs peuvent publier ici.',
+    this.formerGroup = 'Vous ne faites plus partie de ce groupe.',
     this.unreachable = 'Impossible de joindre le serveur de discussion.',
     this.connectionLost = 'La connexion au serveur de discussion a été perdue.',
     this.badCredentials = 'Identifiant ou mot de passe incorrect.',
@@ -789,6 +796,9 @@ class TinodeChatStrings {
     this.deleteChat = 'Supprimer la discussion',
     this.deleteChatConfirmTitle = 'Supprimer cette discussion\u00A0?',
     this.deleteChatConfirm = 'Ses messages sont supprimés pour vous seulement.',
+    this.deleteFormerGroupConfirm =
+        'Ses messages sont supprimés de cet appareil. Vous ne pourrez pas les '
+        'récupérer.',
     this.deleteGroup = 'Supprimer le groupe',
     this.deleteGroupConfirmTitle = 'Supprimer ce groupe\u00A0?',
     this.deleteGroupConfirm =
@@ -977,6 +987,11 @@ class TinodeChatStrings {
   /// Shown instead of the message field where the user cannot post, e.g.
   /// to channel followers.
   final String readOnly;
+
+  /// In the composer's place, and as the chat list's preview, of a group the
+  /// user is no longer in: they were removed, left on another device, or it
+  /// was deleted. The server doesn't say which.
+  final String formerGroup;
 
   /// The server could not be reached.
   final String unreachable;
@@ -1525,6 +1540,9 @@ class TinodeChatStrings {
 
   /// Says, under [deleteChatConfirmTitle], what deleting the chat does.
   final String deleteChatConfirm;
+
+  /// The same, for a group the user is no longer in.
+  final String deleteFormerGroupConfirm;
 
   /// Deletes a group the user owns, for everyone.
   final String deleteGroup;

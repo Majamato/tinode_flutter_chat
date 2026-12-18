@@ -8,6 +8,7 @@ import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  const hikers = 'grpHikers';
   final list = const ChatListState.loading().loaded([
     ChatSummary.fromSubscription(
       chat(bob, name: 'Bob', lastSeq: 4, read: 2, lastMessageAt: at(10)),
@@ -21,12 +22,29 @@ void main() {
         lastMessageAt: at(20),
       ),
     ),
-    ChatSummary.fromSubscription(chat(carol, name: 'Carol')),
+    ChatSummary.fromSubscription(chat(hikers, name: 'Hikers')),
   ]);
 
   test('orders chats newest first, chats without messages last', () {
     expect(list.status, LoadStatus.ready);
-    expect(list.order, [friends, bob, carol]);
+    expect(list.order, [friends, bob, hikers]);
+  });
+
+  test('a direct chat shows once it has a message, or one waits to be '
+      'sent', () {
+    final opened = list.put(ChatSummary.fromSubscription(chat(carol)));
+    expect(opened.contains(carol), isTrue);
+    expect(opened.order, same(list.order));
+
+    final waiting = opened.update(carol, (c) => c.withUnsent(unsent: true));
+    expect(waiting.order, contains(carol));
+    expect(
+      waiting.update(carol, (c) => c.withUnsent(unsent: false)).order,
+      list.order,
+    );
+
+    final written = opened.update(carol, (c) => c.withMessage(1, at(30)));
+    expect(written.order, [carol, friends, bob, hikers]);
   });
 
   test('a summary reads the subscription', () {
@@ -60,7 +78,7 @@ void main() {
   test('a new message moves the chat up and counts as unread', () {
     final updated = list.update(bob, (c) => c.withMessage(5, at(30)));
 
-    expect(updated.order, [bob, friends, carol]);
+    expect(updated.order, [bob, friends, hikers]);
     expect(updated.byTopic[bob]!.unread, 3);
   });
 
@@ -99,7 +117,7 @@ void main() {
   test('without drops a chat and its place in the order', () {
     final updated = list.without(bob);
     expect(updated.contains(bob), isFalse);
-    expect(updated.order, [friends, carol]);
+    expect(updated.order, [friends, hikers]);
     expect(updated.without(bob), same(updated));
   });
 

@@ -130,11 +130,23 @@ void main() {
 
   test('a group names the sender, fetched when the cache lacks them', () async {
     await cached([chat(friends, name: 'Friends', lastMessageAt: at(0))]);
+    remote.chats.add(chat(friends, name: 'Friends'));
 
     final names = await handle(newMessage(friends, 1, from: carol));
 
     expect(remote.calls, contains('members $friends $carol'));
     expect(names, const TinodePushNames(chat: 'Friends', sender: 'Carol'));
+  });
+
+  test('a late push of a group the user was removed from does not join it '
+      'again', () async {
+    await cached([chat(friends, name: 'Friends', lastMessageAt: at(0))]);
+
+    await handle(newMessage(friends, 1, from: carol));
+
+    expect(remote.calls, contains('chat $friends'));
+    expect(remote.calls, isNot(contains('attach $friends')));
+    expect((await (await store()).chat(friends))?.deleted, isNotNull);
   });
 
   test('a read marker is kept, with no connection', () async {

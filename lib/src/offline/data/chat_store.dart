@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show max, min;
 
 import 'package:drift/drift.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
@@ -66,15 +67,20 @@ final class ChatStore {
     },
   );
 
-  /// Merges the chats changed since the last sync; removed ones go. With
+  /// Merges the chats changed since the last sync. Removed ones go, but for
+  /// the groups: those stay, lost (see [loseChat]). With
   /// [stubs] off, as for one chat asked for alone, which never comes as an
   /// online stub, a chat without its `acs` is kept too.
   Future<void> mergeChats(List<Subscription> changes, {bool stubs = true}) =>
       _db.transaction(() async {
         for (final change in changes) {
           final topic = change.topic!;
-          if (change.deleted != null) {
-            await _forgetChat(topic);
+          if (change.deleted case final at?) {
+            if (TopicKind.of(topic) == TopicKind.group) {
+              await loseChat(topic, at: at);
+            } else {
+              await _forgetChat(topic);
+            }
             continue;
           }
           final stored = await chat(topic);
@@ -87,23 +93,44 @@ final class ChatStore {
               .into(_db.chats)
               .insertOnConflictUpdate(
                 _chatRow(
-                  stored == null ? change : merge.mergeChat(stored, change),
+                  stored == null
+                      ? change
+                      : merge.mergeChat(stored, change, member: !stubs),
                 ),
               );
         }
       });
 
-  /// Forgets everything about [topic]: the chat, its members, messages and
-  /// outbox. Returns the outbox entries it dropped, whose staged files the
-  /// caller deletes.
-  Future<List<OutboxEntry>> deleteChat(String topic) => _db.transaction(
+  /// The user is no longer in the group [topic], since [at] if known. What
+  /// is here of it stays to be read: its row says so with `deleted`.
+  Future<void> loseChat(String topic, {DateTime? at}) =>
+      _db.transaction(() async {
+        if (await chat(topic) case final stored?) {
+          await _db
+              .into(_db.chats)
+              .insertOnConflictUpdate(_chatRow(merge.loseChat(stored, at: at)));
+        }
+      });
+
+  /// Drops what waits in the outbox for [topic], and returns it: the caller
+  /// deletes its staged files.
+  Future<List<OutboxEntry>> dropOutbox(String topic) => _db.transaction(
     () async {
       final dropped = await outbox(topic: topic);
       await (_db.delete(_db.outbox)..where((o) => o.topic.equals(topic))).go();
-      await _forgetChat(topic);
       return dropped;
     },
   );
+
+  /// Forgets everything about [topic]: the chat, its members, messages and
+  /// outbox. Returns the outbox entries it dropped, whose staged files the
+  /// caller deletes.
+  Future<List<OutboxEntry>> deleteChat(String topic) =>
+      _db.transaction(() async {
+        final dropped = await dropOutbox(topic);
+        await _forgetChat(topic);
+        return dropped;
+      });
 
   /// Deletes the chat's row, members, messages and sync state.
   Future<void> _forgetChat(String topic) async {
@@ -122,6 +149,7 @@ final class ChatStore {
     int? lastSeq,
     int? read,
     int? received,
+    int? lastDeleteId,
     DateTime? lastMessageAt,
     DateTime? seen,
   }) => _db.transaction(() async {
@@ -131,6 +159,7 @@ final class ChatStore {
         lastSeq: lastSeq,
         read: read,
         received: received,
+        lastDeleteId: lastDeleteId,
         lastMessageAt: lastMessageAt,
         seen: seen,
       );
@@ -322,10 +351,11 @@ final class ChatStore {
     };
   }
 
-  /// The seqs past each chat's read marker that the cached updates show
-  /// aren't unread messages (see `uncountedBy`), or only [topic]'s. Chats
-  /// without any are left out. An update is past the marker whenever its
-  /// target is, so reading the updates finds both.
+  /// The seqs past each chat's read marker that aren't unread messages, or
+  /// only [topic]'s: those the cached updates show (see `uncountedBy`), and
+  /// those of deleted messages. Chats without any are left out. An update
+  /// is past the marker whenever its target is, so reading the updates
+  /// finds both.
   Future<Map<String, Set<int>>> uncountedSeqs({String? topic}) async {
     final rows = await _db
         .customSelect(
@@ -350,7 +380,59 @@ final class ChatStore {
           .putIfAbsent(row.read<String>('topic'), () => {})
           .addAll(uncountedBy(row.read<int>('seq'), head));
     }
+    for (final MapEntry(:key, :value) in (await _deletedUnread(
+      topic,
+    )).entries) {
+      uncounted.putIfAbsent(key, () => {}).addAll(value);
+    }
     return uncounted;
+  }
+
+  /// The covered seqs past each chat's read marker that aren't stored: the
+  /// server has nothing there any more.
+  Future<Map<String, Set<int>>> _deletedUnread(String? topic) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT c.topic AS topic, t.covered AS covered, '
+          r"coalesce(json_extract(c.json, '$.read'), 0) AS read_seq, "
+          r"coalesce(json_extract(c.json, '$.seq'), 0) AS last_seq, "
+          '(SELECT group_concat(m.seq) FROM messages m WHERE m.topic = c.topic '
+          r"AND m.seq > coalesce(json_extract(c.json, '$.read'), 0)) AS stored "
+          'FROM chats c JOIN topic_syncs t ON t.topic = c.topic '
+          r"WHERE coalesce(json_extract(c.json, '$.seq'), 0) > "
+          r"coalesce(json_extract(c.json, '$.read'), 0) "
+          '${topic == null ? '' : 'AND c.topic = ?'}',
+          variables: [if (topic != null) Variable.withString(topic)],
+          readsFrom: {_db.chats, _db.topicSyncs, _db.messages},
+        )
+        .get();
+    final deleted = <String, Set<int>>{};
+    for (final row in rows) {
+      final covered = SeqRanges.fromJson(
+        jsonDecode(row.read<String>('covered')) as List<Object?>,
+      );
+      final unread = SeqRange(
+        row.read<int>('read_seq') + 1,
+        row.read<int>('last_seq') + 1,
+      );
+      final stored = {
+        if (row.readNullable<String>('stored') case final seqs?)
+          ...seqs.split(',').map(int.parse),
+      };
+      final gone = {
+        for (final range in covered.ranges)
+          for (
+            var seq = max(range.low, unread.low);
+            seq < min(range.high, unread.high);
+            seq++
+          )
+            if (!stored.contains(seq)) seq,
+      };
+      if (gone.isNotEmpty) {
+        deleted[row.read<String>('topic')] = gone;
+      }
+    }
+    return deleted;
   }
 
   /// Every cached call message, updates included.

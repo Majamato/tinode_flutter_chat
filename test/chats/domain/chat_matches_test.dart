@@ -10,6 +10,7 @@ ChatSummary _summary(String topic, String title, int minute) => ChatSummary(
   topic: topic,
   kind: TopicKind.of(topic),
   title: title,
+  lastSeq: 1,
   lastMessageAt: at(minute),
 );
 

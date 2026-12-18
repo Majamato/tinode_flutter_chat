@@ -16,7 +16,7 @@ void main() {
   setUp(() async {
     session = FakeTinodeSession(
       chats: [
-        chat(bob, name: 'Bob Builder', lastMessageAt: at(1)),
+        chat(bob, name: 'Bob Builder', lastSeq: 1, lastMessageAt: at(1)),
         chat(friends, name: 'Bob fans', lastMessageAt: at(2)),
       ],
     );

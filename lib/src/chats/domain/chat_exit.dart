@@ -10,9 +10,13 @@ enum ChatExit {
   deleteGroup,
 
   /// Leaves a group someone else owns, on every device.
-  leaveGroup;
+  leaveGroup,
+
+  /// Deletes from this device a group the user is no longer in.
+  deleteFormerGroup;
 
   static ChatExit of(ChatSummary chat) => switch (chat.kind) {
+    _ when chat.isFormer => deleteFormerGroup,
     TopicKind.group ||
     TopicKind.channel => chat.isOwner ? deleteGroup : leaveGroup,
     _ => deleteChat,

@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_members_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/read_chats.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_message.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
@@ -14,6 +15,7 @@ import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outgoing_message.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
+import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/shared/application/build_lifetime.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
@@ -35,14 +37,21 @@ const readMarkerInterval = Duration(seconds: 1);
 
 /// One open chat: shows what the cache holds, attaches to the topic,
 /// catches up with the server, merges live messages and the outbox, and
-/// marks what the user sees as read. Each attach also syncs the chat's
-/// members. Detaches when the chat screen closes.
+/// marks what the user sees as read, once the app is on screen. Each attach
+/// also syncs the chat's members. Detaches when the chat screen closes.
+///
+/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
+/// cache holds, without asking the server.
 @riverpod
 class ChatController extends _$ChatController {
   late ChatSession _session;
   late String _me;
   late BuildLifetime _lifetime;
   var _lastMarkedRead = 0;
+
+  /// The newest message that arrived while the app was hidden, so not read
+  /// yet.
+  int? _unseen;
 
   /// While open, a live message's read marker went out less than
   /// [readMarkerInterval] ago: the next live one waits for it to close, as
@@ -65,11 +74,36 @@ class ChatController extends _$ChatController {
     _session = session;
     _me = me;
     _lastMarkedRead = 0;
+    _unseen = null;
     _readPending = null;
     _revealing = false;
     final link = _Link();
     // Alive as long as the chat: it syncs once attached.
-    ref.listen(chatMembersControllerProvider(topic), (_, _) {});
+    ref
+      ..listen(chatMembersControllerProvider(topic), (_, _) {})
+      ..listen(backgroundPolicyProvider, (_, shown) {
+        if (!shown) {
+          return;
+        }
+        ref.read(readChatsProvider.notifier).opened(topic);
+        unawaited(_takeStored(lifetime));
+        if (_unseen case final seq?) {
+          _markRead(seq);
+        }
+      })
+      ..listen(chatSummaryProvider(topic).select((chat) => chat?.isFormer), (
+        was,
+        former,
+      ) {
+        // Null once the user deleted it here: attaching would join it.
+        if ((was ?? false) && former == false) {
+          // In the group again.
+          _sync(lifetime, link);
+        } else if ((former ?? false) && link.attached) {
+          link.attached = false;
+          unawaited(session.detach(topic).then((_) {}, onError: (_) {}));
+        }
+      });
 
     final subscriptions = [
       session.messages.where((m) => m.topic == topic).listen(_onLive),
@@ -80,7 +114,8 @@ class ChatController extends _$ChatController {
             (p) =>
                 p.topic == 'me' &&
                 p.event == PresenceEvent.gone &&
-                p.source == topic,
+                p.source == topic &&
+                TopicKind.of(topic) != TopicKind.group,
           )
           .listen((_) => state = state.failed(ChatFailure.gone)),
       session.statusChanges
@@ -165,6 +200,9 @@ class ChatController extends _$ChatController {
       if (!lifetime.isActive) {
         return;
       }
+      if (ref.read(backgroundPolicyProvider)) {
+        ref.read(readChatsProvider.notifier).opened(topic);
+      }
       if (stored.messages.isNotEmpty || outgoing.isNotEmpty) {
         state = outgoing
             .fold(state, (chat, message) => chat.withOutgoing(message))
@@ -233,6 +271,10 @@ class ChatController extends _$ChatController {
             .withMessages(page.map(_toMessage))
             .ready(hasOlder: _hasOlder(page));
       } else {
+        await _takeStored(lifetime);
+        if (!lifetime.isActive) {
+          return;
+        }
         final caughtUp = await _session.catchUp(topic, limit: historyPageSize);
         if (!lifetime.isActive) {
           return;
@@ -248,11 +290,35 @@ class ChatController extends _$ChatController {
       }
       _markCaughtUp();
       unawaited(_continueReveal());
+    } on FormerGroupException {
+      if (lifetime.isActive && state.status != LoadStatus.ready) {
+        state = state.ready(hasOlder: false);
+      }
     } on Object catch (e) {
       if (lifetime.isActive && state.status != LoadStatus.ready) {
         state = state.failed(ChatFailure.of(e));
       }
     }
+  }
+
+  /// Shows the messages the cache got while the link was down, from a push:
+  /// [ChatSession.catchUp] starts after them.
+  Future<void> _takeStored(BuildLifetime lifetime) async {
+    final stored = await _session.storedPage(topic, limit: historyPageSize);
+    final last = state.lastSeq;
+    final newest = stored.messages.lastOrNull?.seq;
+    if (!lifetime.isActive ||
+        state.status != LoadStatus.ready ||
+        last == null ||
+        newest == null ||
+        newest <= last) {
+      return;
+    }
+    final messages = stored.messages.map(_toMessage);
+    state = stored.messages.first.seq > last + 1
+        ? state.restartedWith(messages).ready(hasOlder: !stored.reachedStart)
+        : state.withMessages(messages);
+    _markLastRead();
   }
 
   /// Takes the peer's last seen from the direct chat's description: the
@@ -382,11 +448,17 @@ class ChatController extends _$ChatController {
 
   /// Marks [topic] read up to [seq]: in the list at once, and on the
   /// server at once too, unless [live] messages already sent one less than
-  /// [readMarkerInterval] ago.
+  /// [readMarkerInterval] ago. While the app is hidden nobody reads it: it
+  /// waits until the app is shown.
   void _markRead(int seq, {bool live = false}) {
     if (seq <= _lastMarkedRead) {
       return;
     }
+    if (!ref.read(backgroundPolicyProvider)) {
+      _unseen = max(_unseen ?? 0, seq);
+      return;
+    }
+    _unseen = null;
     _lastMarkedRead = seq;
     ref.read(chatListControllerProvider.notifier).markRead(topic, seq);
     if (!live) {

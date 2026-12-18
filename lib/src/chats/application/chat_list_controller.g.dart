@@ -32,6 +32,9 @@ part of 'chat_list_controller.dart';
 /// or declined: as they arrive live, and for those that came as `pres
 /// msg`, which doesn't tell, once the cache has them.
 ///
+/// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
+/// for one whose first message still waits in the outbox.
+///
 /// It subscribes to the streams before loading, so nothing that arrives
 /// during the load is lost. Offline, the cached list stays as it is.
 
@@ -62,6 +65,9 @@ final chatListControllerProvider = ChatListControllerProvider._();
 /// or declined: as they arrive live, and for those that came as `pres
 /// msg`, which doesn't tell, once the cache has them.
 ///
+/// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
+/// for one whose first message still waits in the outbox.
+///
 /// It subscribes to the streams before loading, so nothing that arrives
 /// during the load is lost. Offline, the cached list stays as it is.
 final class ChatListControllerProvider
@@ -89,6 +95,9 @@ final class ChatListControllerProvider
   /// `uncountedBy`), such as how a call ended, or a call that was answered
   /// or declined: as they arrive live, and for those that came as `pres
   /// msg`, which doesn't tell, once the cache has them.
+  ///
+  /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
+  /// for one whose first message still waits in the outbox.
   ///
   /// It subscribes to the streams before loading, so nothing that arrives
   /// during the load is lost. Offline, the cached list stays as it is.
@@ -120,7 +129,7 @@ final class ChatListControllerProvider
 }
 
 String _$chatListControllerHash() =>
-    r'c332e574ebc2c5c42ee0a72bb9d9acd9553fa97d';
+    r'551c95f000a16be1ffd42e6160e6ed62ce9fe32b';
 
 /// The chat list of the logged-in user: shown from the cache first, then
 /// synced with the server, kept current from `me` presence and from the
@@ -145,6 +154,9 @@ String _$chatListControllerHash() =>
 /// `uncountedBy`), such as how a call ended, or a call that was answered
 /// or declined: as they arrive live, and for those that came as `pres
 /// msg`, which doesn't tell, once the cache has them.
+///
+/// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
+/// for one whose first message still waits in the outbox.
 ///
 /// It subscribes to the streams before loading, so nothing that arrives
 /// during the load is lost. Offline, the cached list stays as it is.

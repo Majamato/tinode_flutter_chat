@@ -8,29 +8,32 @@ part of 'push_relay.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Takes the pushes the host's push service receives in its background
-/// isolate while the app lives in this process (`TinodeMessages`), through
-/// the port it names after the server ([pushPortNamesProvider]): the
-/// logged-in session handles them on its own connection, so no second
-/// login, connection or writer of the cache starts. A suspended session
-/// wakes for one grace period to fetch.
+/// Takes the pushes the host's push service receives, on screen or in its
+/// background isolate, while the app lives in this process
+/// (`TinodeMessages`), through the port it names after the server
+/// ([pushPortNamesProvider]): the logged-in session handles them on its own
+/// connection. A suspended one stays so, since attaching `me` again would
+/// show the user online: it fetches over a connection apart
+/// ([ChatSession.applyPushApart]).
 
 @ProviderFor(PushRelay)
 final pushRelayProvider = PushRelayProvider._();
 
-/// Takes the pushes the host's push service receives in its background
-/// isolate while the app lives in this process (`TinodeMessages`), through
-/// the port it names after the server ([pushPortNamesProvider]): the
-/// logged-in session handles them on its own connection, so no second
-/// login, connection or writer of the cache starts. A suspended session
-/// wakes for one grace period to fetch.
+/// Takes the pushes the host's push service receives, on screen or in its
+/// background isolate, while the app lives in this process
+/// (`TinodeMessages`), through the port it names after the server
+/// ([pushPortNamesProvider]): the logged-in session handles them on its own
+/// connection. A suspended one stays so, since attaching `me` again would
+/// show the user online: it fetches over a connection apart
+/// ([ChatSession.applyPushApart]).
 final class PushRelayProvider extends $NotifierProvider<PushRelay, void> {
-  /// Takes the pushes the host's push service receives in its background
-  /// isolate while the app lives in this process (`TinodeMessages`), through
-  /// the port it names after the server ([pushPortNamesProvider]): the
-  /// logged-in session handles them on its own connection, so no second
-  /// login, connection or writer of the cache starts. A suspended session
-  /// wakes for one grace period to fetch.
+  /// Takes the pushes the host's push service receives, on screen or in its
+  /// background isolate, while the app lives in this process
+  /// (`TinodeMessages`), through the port it names after the server
+  /// ([pushPortNamesProvider]): the logged-in session handles them on its own
+  /// connection. A suspended one stays so, since attaching `me` again would
+  /// show the user online: it fetches over a connection apart
+  /// ([ChatSession.applyPushApart]).
   PushRelayProvider._()
     : super(
         from: null,
@@ -58,14 +61,15 @@ final class PushRelayProvider extends $NotifierProvider<PushRelay, void> {
   }
 }
 
-String _$pushRelayHash() => r'f6c5423ad8555aa43e114a01f470cc023203307b';
+String _$pushRelayHash() => r'10d717878570fd464b791dc93351917df0faa34e';
 
-/// Takes the pushes the host's push service receives in its background
-/// isolate while the app lives in this process (`TinodeMessages`), through
-/// the port it names after the server ([pushPortNamesProvider]): the
-/// logged-in session handles them on its own connection, so no second
-/// login, connection or writer of the cache starts. A suspended session
-/// wakes for one grace period to fetch.
+/// Takes the pushes the host's push service receives, on screen or in its
+/// background isolate, while the app lives in this process
+/// (`TinodeMessages`), through the port it names after the server
+/// ([pushPortNamesProvider]): the logged-in session handles them on its own
+/// connection. A suspended one stays so, since attaching `me` again would
+/// show the user online: it fetches over a connection apart
+/// ([ChatSession.applyPushApart]).
 
 abstract class _$PushRelay extends $Notifier<void> {
   void build();

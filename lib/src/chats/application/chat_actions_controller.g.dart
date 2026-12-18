@@ -10,19 +10,22 @@ part of 'chat_actions_controller.dart';
 // ignore_for_file: type=lint, type=warning
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.
-/// They need the link: offline they fail with a lost connection.
+/// They need the link: offline they fail with a lost connection, but for
+/// deleting a group the user is no longer in.
 
 @ProviderFor(ChatActionsController)
 final chatActionsControllerProvider = ChatActionsControllerFamily._();
 
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.
-/// They need the link: offline they fail with a lost connection.
+/// They need the link: offline they fail with a lost connection, but for
+/// deleting a group the user is no longer in.
 final class ChatActionsControllerProvider
     extends $NotifierProvider<ChatActionsController, AsyncValue<void>> {
   /// What the chat info screen does to one chat: deleting or leaving it, and
   /// removing members. Loading while one runs, an error when it failed.
-  /// They need the link: offline they fail with a lost connection.
+  /// They need the link: offline they fail with a lost connection, but for
+  /// deleting a group the user is no longer in.
   ChatActionsControllerProvider._({
     required ChatActionsControllerFamily super.from,
     required String super.argument,
@@ -68,11 +71,12 @@ final class ChatActionsControllerProvider
 }
 
 String _$chatActionsControllerHash() =>
-    r'3d3a1d2c42fc41d7941d824a51c7ad3c0df3c302';
+    r'fc3c41de7680b32e93df918169ba6bf8f17f07e7';
 
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.
-/// They need the link: offline they fail with a lost connection.
+/// They need the link: offline they fail with a lost connection, but for
+/// deleting a group the user is no longer in.
 
 final class ChatActionsControllerFamily extends $Family
     with
@@ -94,7 +98,8 @@ final class ChatActionsControllerFamily extends $Family
 
   /// What the chat info screen does to one chat: deleting or leaving it, and
   /// removing members. Loading while one runs, an error when it failed.
-  /// They need the link: offline they fail with a lost connection.
+  /// They need the link: offline they fail with a lost connection, but for
+  /// deleting a group the user is no longer in.
 
   ChatActionsControllerProvider call(String topic) =>
       ChatActionsControllerProvider._(argument: topic, from: this);
@@ -105,7 +110,8 @@ final class ChatActionsControllerFamily extends $Family
 
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.
-/// They need the link: offline they fail with a lost connection.
+/// They need the link: offline they fail with a lost connection, but for
+/// deleting a group the user is no longer in.
 
 abstract class _$ChatActionsController extends $Notifier<AsyncValue<void>> {
   late final _$args = ref.$arg as String;

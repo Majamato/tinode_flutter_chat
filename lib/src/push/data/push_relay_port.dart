@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/push/data/port_names.dart';
+import 'package:tinode_flutter_chat/src/push/domain/push_notifies.dart';
 import 'package:tinode_flutter_chat/src/push/domain/tinode_push_names.dart';
 
 /// How long the app's session may take to say it took a push before the
@@ -22,7 +23,8 @@ String pushRelayName(Uri server) =>
 /// this process, found among [names], e.g. the app is in the background
 /// rather than closed, and returns the names it answers with; null when
 /// there is no session to take it. One that took it but doesn't finish
-/// within [timeout] gets no names.
+/// within [timeout] gets no names, and the push alone says whether to
+/// notify.
 Future<TinodePushNames?> relayToApp(
   PortNames names,
   Uri server,
@@ -54,15 +56,22 @@ Future<TinodePushNames?> relayToApp(
       onTimeout: () => false,
     );
     return switch (done ? answers.current : null) {
-      {'chat': final String? chat, 'sender': final String? sender} =>
-        TinodePushNames(chat: chat, sender: sender),
-      _ => const TinodePushNames(),
+      {
+        'chat': final String? chat,
+        'sender': final String? sender,
+        'notify': final bool notify,
+      } =>
+        TinodePushNames(chat: chat, sender: sender, notify: notify),
+      _ => _unnamed(push),
     };
   } finally {
     unawaited(answers.cancel());
     reply.close();
   }
 }
+
+TinodePushNames _unnamed(TinodePush push) =>
+    TinodePushNames(notify: pushNotifies(push, obeySilent: true));
 
 /// The app's end of [relayToApp]: while open, it takes a server's pushes
 /// from the push service's isolate and answers with the names its handler
@@ -85,9 +94,10 @@ final class AppPushPort {
       'reply': final SendPort reply,
     }) {
       reply.send(_taken);
-      var names = const TinodePushNames();
+      var names = const TinodePushNames(notify: false);
       try {
         if (TinodePush.tryParse(raw.cast<String, Object?>()) case final push?) {
+          names = _unnamed(push);
           names = await _handle(push);
         }
       } on Object catch (e, stackTrace) {
@@ -98,7 +108,11 @@ final class AppPushPort {
           stackTrace: stackTrace,
         );
       } finally {
-        reply.send({'chat': names.chat, 'sender': names.sender});
+        reply.send({
+          'chat': names.chat,
+          'sender': names.sender,
+          'notify': names.notify,
+        });
       }
     }
   }

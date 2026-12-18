@@ -71,9 +71,10 @@ One row of the chat list. *In code:* `ChatListTile`.
 The tile's second line: the chat's newest cached message (its text, or an icon and label for a
 photo, file, voice message or call; "You" first for the user's own message in any chat, the
 sender first in a group), or who is typing. Read from the cache only: the
-**latest catch-up**, a **push fetch** or opening the chat fill it from the server; a chat list sync
-does only for the direct chats with unread messages. When the chat has messages past it, until then or while offline, the line keeps the
-newest cached message, or nothing when none is cached. *In code:* `ChatPreview`,
+**latest catch-up**, a **push fetch** or opening the chat fill it from the server. When the chat
+has messages past it, until then or while offline, the line keeps the
+newest cached message, or nothing when none is cached. For a **former group** it says that the user
+is no longer in it. *In code:* `ChatPreview`,
 `ChatPreviewController`, `ChatPreviewLine`.
 
 **Bubble**
@@ -147,6 +148,14 @@ A message the logged-in user sent (`from` is their user ID). Shown on the right.
 A chat the user can't post to: a channel they follow, or a topic without the `W` permission. The
 composer is replaced by a notice. *In code:* `ChatSummary.canWrite`, `ReadOnlyNotice`.
 
+**Former group**
+A group the user is no longer in: removed from it, left on another device, or deleted by its owner
+(the server doesn't say which). It stays in the chat list to be read, as far as this device has
+it, gets nothing new, and is never attached, which would join it again. The user can delete it
+from the device. Left or deleted on this device, a group goes at once instead. *Avoid:* "removed
+group", "lost group". *In code:* `ChatSummary.isFormer`, `Subscription.deleted`,
+`ChatStore.loseChat`, `FormerGroupException`, `ChatExit.deleteFormerGroup`.
+
 **Session phase**
 Which screen the session gate shows: connecting, awaiting login, logged in, failed.
 *In code:* `SessionPhase`.
@@ -209,8 +218,9 @@ detaches, a few chats at a time. It fetches only the members a preview needs: a 
 unknown, every member for the user's own newest message if none are cached. A chat the app holds
 (open, or checked for a call) gets only the marker. After a chat list sync it runs only for the
 direct chats with unread messages, whose badges leave out a call's later states only once the
-cache has them; while the **calls history** shows, for every direct chat behind.
-*In code:* `CachedTinodeSession` (`_queueLatest`, `latestDelay`, `watchCalls`).
+cache has them, and for the chats whose **tile** is on screen; while the **calls history** shows,
+for every direct chat behind.
+*In code:* `CachedTinodeSession` (`_queueLatest`, `latestDelay`, `watchLatest`, `watchCalls`).
 
 **Gap**
 Uncovered seqs between covered ones. Older pages come from the cache where it covers them and
@@ -648,14 +658,15 @@ removed from the server on log out. *In code:* `PushTokenController`, `PushRegis
 *Avoid:* device ID.
 
 **Push fetch**
-What a new-message push does while the app is in the background or closed: the chat's new messages and delete log are fetched into the cache and the **received marker**
-sent while attached, so the sender sees it delivered and the chat shows it offline. A message the
-cache marked received already needs nothing. While the app lives in the process, its own session
-does it, woken for one **background grace** if suspended (**push relay**); otherwise a
-**passive session** logs in with the saved token, within 15 s. A `read` push keeps the read
+What a new-message push does: the chat's new messages and delete log are fetched into the cache and
+the **received marker** sent while attached, so the sender sees it delivered and the chat shows it offline. A message the
+cache marked received already needs nothing. An open session of the app does it (**push relay**);
+with that suspended, or the app closed, a **passive session** does, over a connection of its own,
+within 15 s. It never shows the user online. A `read` push keeps the read
 marker; a `sub` push fetches the new chat. The host passes every push to `TinodeMessages`, which
-also names the notification from the cache. *In code:* `TinodeMessages`, `handleMessagePush`,
-`ChatSession.applyPush`, `TinodePushNames`.
+also names the notification from the cache and says whether to show one. *In code:*
+`TinodeMessages`, `handleMessagePush`, `ChatSession.applyPush`, `ChatSession.applyPushApart`,
+`TinodePushNames`, `pushNotifies`.
 
 **Push relay**
 The app's session taking a push from the push service's background isolate, through a port named
@@ -665,8 +676,8 @@ fetches alone. *In code:* `PushRelay`, `AppPushPort`, `relayToApp`.
 
 **Passive session**
 A cached session that only fetches: it never sends the outbox, uploads, compresses, seeds the call
-log or prunes, since the app's own session may own the same files. Its `hi` says it is in the
-background, so a short fetch never shows the user online. *In code:*
+log or prunes, since the app's own session may own the same files. It never attaches `me`, which is
+what shows a user online. *In code:*
 `CachedTinodeSession(passive: true)`, `TinodeConfig.background`.
 
 **Requested chat**

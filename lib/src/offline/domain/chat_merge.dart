@@ -4,11 +4,17 @@ import 'package:tinode_dart_client/tinode_dart_client.dart';
 
 /// [stored] updated by [patch], a chat from a `get sub` with "if modified
 /// since": a `public` or `private` left out is unchanged, and counters never
-/// move back.
-Subscription mergeChat(Subscription stored, Subscription patch) => Subscription(
+/// move back. A chat that comes with the user's access, or by itself
+/// ([member]), is theirs again if it was lost.
+Subscription mergeChat(
+  Subscription stored,
+  Subscription patch, {
+  bool member = false,
+}) => Subscription(
   topic: patch.topic ?? stored.topic,
   userId: patch.userId ?? stored.userId,
   updated: _later(stored.updated, patch.updated),
+  deleted: member || patch.access != null ? null : stored.deleted,
   lastMessageAt: _later(stored.lastMessageAt, patch.lastMessageAt),
   access: patch.access ?? stored.access,
   online: patch.online,
@@ -21,27 +27,50 @@ Subscription mergeChat(Subscription stored, Subscription patch) => Subscription(
   seen: patch.seen ?? stored.seen,
 );
 
+/// [chat], a group the user is no longer in: since [at] when the server
+/// said so in a list. Live it doesn't say when; the chat's own newest time
+/// stands in, so that [chatListWatermark] stays the server's.
+Subscription loseChat(Subscription chat, {DateTime? at}) => Subscription(
+  topic: chat.topic,
+  userId: chat.userId,
+  updated: chat.updated,
+  deleted:
+      _later(chat.deleted, at) ??
+      _later(chat.updated, chat.lastMessageAt) ??
+      DateTime.utc(1970),
+  lastMessageAt: chat.lastMessageAt,
+  access: chat.access,
+  lastSeq: chat.lastSeq,
+  read: chat.read,
+  received: chat.received,
+  lastDeleteId: chat.lastDeleteId,
+  public: chat.public,
+  private: chat.private,
+);
+
 /// [chat] with news that arrived live: a new message, a read or received
-/// marker, or the peer going offline at [seen]. Also raises a member's
-/// counters. Nothing moves back.
+/// marker, a deletion, or the peer going offline at [seen]. Also raises a
+/// member's counters. Nothing moves back.
 Subscription advanceChat(
   Subscription chat, {
   int? lastSeq,
   int? read,
   int? received,
+  int? lastDeleteId,
   DateTime? lastMessageAt,
   DateTime? seen,
 }) => Subscription(
   topic: chat.topic,
   userId: chat.userId,
   updated: chat.updated,
+  deleted: chat.deleted,
   lastMessageAt: _later(chat.lastMessageAt, lastMessageAt),
   access: chat.access,
   online: chat.online,
   lastSeq: max(chat.lastSeq, lastSeq ?? 0),
   read: max(chat.read, read ?? 0),
   received: max(chat.received, received ?? 0),
-  lastDeleteId: chat.lastDeleteId,
+  lastDeleteId: max(chat.lastDeleteId, lastDeleteId ?? 0),
   public: chat.public,
   private: chat.private,
   seen: switch ((chat.seen, seen)) {
@@ -64,6 +93,7 @@ Subscription withPresence(Subscription chat, {required bool online}) =>
         topic: chat.topic,
         userId: chat.userId,
         updated: chat.updated,
+        deleted: chat.deleted,
         lastMessageAt: chat.lastMessageAt,
         access: chat.access,
         online: online,

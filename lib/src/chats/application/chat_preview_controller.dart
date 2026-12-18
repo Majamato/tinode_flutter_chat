@@ -20,7 +20,8 @@ part 'chat_preview_controller.g.dart';
 /// It never asks the server itself: a chat this device isn't attached to
 /// gets no message content, only `pres msg`, and the session's latest
 /// catch-up fetches the newest messages (and the members a preview needs)
-/// into the cache. Until then, or while offline, a chat keeps the preview
+/// into the cache, also those of each chat whose preview shows
+/// ([chatPreview]). Until then, or while offline, a chat keeps the preview
 /// of its newest cached message.
 @Riverpod(keepAlive: true)
 class ChatPreviewController extends _$ChatPreviewController {
@@ -106,8 +107,25 @@ class ChatPreviewController extends _$ChatPreviewController {
   }
 }
 
-/// The preview of [topic]'s newest cached message, if there is one.
+/// The preview of [topic]'s newest cached message, if there is one. While
+/// something watches it, e.g. the chat's row, the session keeps that message
+/// the newest.
 @riverpod
-ChatPreview? chatPreview(Ref ref, String topic) => ref.watch(
-  chatPreviewControllerProvider.select((previews) => previews[topic]),
-);
+ChatPreview? chatPreview(Ref ref, String topic) {
+  ref.watch(_latestWatchProvider(topic));
+  return ref.watch(
+    chatPreviewControllerProvider.select((previews) => previews[topic]),
+  );
+}
+
+/// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+/// which builds again with each preview.
+@riverpod
+void _latestWatch(Ref ref, String topic) {
+  final session = ref.watch(activeSessionProvider);
+  if (session == null) {
+    return;
+  }
+  session.watchLatest(topic);
+  ref.onDispose(() => session.unwatchLatest(topic));
+}

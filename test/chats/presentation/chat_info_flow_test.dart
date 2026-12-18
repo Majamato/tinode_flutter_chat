@@ -228,25 +228,64 @@ void main() {
     expect(find.text(strings.rejected), findsOneWidget);
   });
 
-  testWidgets('an open chat that is gone says so, without a composer', (
-    tester,
+  Future<void> openThenLose(
+    WidgetTester tester,
+    String title,
+    String topic,
   ) async {
     await pumpTinodeChat(
       tester,
       session,
       credentials: TinodeCredentials.token(session.token),
     );
-    await tester.tap(find.text('Friends'));
+    await tester.tap(find.text(title));
     await tester.pumpAndSettle();
 
     session.emitPresence(
-      const PresMessage(
-        topic: 'me',
-        event: PresenceEvent.gone,
-        source: friends,
+      PresMessage(topic: 'me', event: PresenceEvent.gone, source: topic),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a group the user is no longer in says so, keeps its messages '
+      'and can be deleted', (tester) async {
+    await openThenLose(tester, 'Friends', friends);
+
+    expect(find.text('message 1'), findsOneWidget);
+    expect(find.text(strings.formerGroup), findsOneWidget);
+    expect(find.text(strings.messageHint), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ChatHeader),
+        matching: find.text('Friends'),
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byTooltip(strings.removeMember), findsNothing);
+    expect(find.text(strings.deleteGroup), findsNothing);
+
+    await tester.tap(find.text(strings.deleteChat));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.deleteFormerGroupConfirm), findsOneWidget);
+    await confirm(tester, strings.deleteChat);
+    expect(session.deletedChats, isEmpty);
+    expect(find.text(strings.chatListTitle), findsOneWidget);
+    expect(find.text('Friends'), findsNothing);
+  });
+
+  testWidgets('its row in the chat list says so too', (tester) async {
+    await openThenLose(tester, 'Friends', friends);
+    await tester.tap(backButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text(strings.formerGroup), findsOneWidget);
+  });
+
+  testWidgets('an open direct chat that is gone says so, without a '
+      'composer', (tester) async {
+    await openThenLose(tester, 'Bob', bob);
 
     expect(find.text(strings.chatGone), findsOneWidget);
     expect(find.text(strings.retry), findsNothing);

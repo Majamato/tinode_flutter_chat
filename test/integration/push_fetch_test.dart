@@ -4,10 +4,16 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_members_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/send_controller.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/push/application/message_push_handler.dart';
+import 'package:tinode_flutter_chat/src/push/application/push_inputs.dart';
+import 'package:tinode_flutter_chat/src/push/application/push_relay.dart';
 import 'package:tinode_flutter_chat/src/push/data/port_names.dart';
+import 'package:tinode_flutter_chat/src/push/data/push_relay_port.dart';
+import 'package:tinode_flutter_chat/src/push/domain/tinode_push_names.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_state.dart';
@@ -15,7 +21,7 @@ import 'package:tinode_flutter_chat/src/session/data/client_tinode_session.dart'
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 
 import 'account_test.dart' show signUp;
-import 'group_chat_test.dart' show config;
+import 'group_chat_test.dart' show config, eventually;
 import 'read_marker_test.dart' show sendFrom;
 
 // Runs against ../tinode-tests:
@@ -75,6 +81,64 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     expect(await delivered(), isTrue, reason: 'Bob sees it delivered');
+  });
+
+  test('with the app suspended its session fetches apart: delivered, and '
+      'never shown online', () async {
+    final (alice, _, aliceId) = await signUp('Alice');
+    final (bob, _, bobId) = await signUp('Bob');
+    final ports = alice.read(pushPortNamesProvider);
+    alice.listen(pushRelayProvider, (_, _) {});
+    bob
+      ..listen(chatControllerProvider(aliceId), (_, _) {})
+      ..listen(sendControllerProvider(aliceId), (_, _) {});
+    final first = await sendFrom(bob, aliceId, 'one');
+    bob.read(chatListControllerProvider.notifier).refresh();
+    await eventually(
+      'bob sees alice online',
+      () => bob.read(chatSummaryProvider(aliceId))?.online ?? false,
+    );
+    final aliceApp = alice.read(activeSessionProvider)!..suspend();
+    addTearDown(() => wake(aliceApp));
+    await eventually(
+      'bob sees alice gone',
+      () => !(bob.read(chatSummaryProvider(aliceId))?.online ?? true),
+    );
+    final online = <PresMessage>[];
+    bob
+        .read(activeSessionProvider)!
+        .presence
+        .where((p) => p.event == PresenceEvent.online && p.source == aliceId)
+        .listen(online.add);
+    final second = await sendFrom(bob, aliceId, 'two');
+
+    final names = await relayToApp(
+      ports,
+      config.server,
+      MessagePush(
+        topic: bobId,
+        seq: second,
+        from: bobId,
+        raw: {'what': 'msg', 'topic': bobId, 'seq': '$second', 'xfrom': bobId},
+      ),
+      timeout: const Duration(seconds: 10),
+    );
+    expect(names, const TinodePushNames(chat: 'Bob'));
+    expect(aliceApp.status, isA<Suspended>());
+    expect(alice.read(chatSummaryProvider(bobId))?.unread, second);
+    expect(second, first + 1);
+    await eventually(
+      'bob sees it delivered',
+      () =>
+          (bob
+                  .read(chatMembersControllerProvider(aliceId))
+                  .byId[aliceId]
+                  ?.received ??
+              0) >=
+          second,
+    );
+    await Future<void>.delayed(const Duration(seconds: 6));
+    expect(online, isEmpty);
   });
 
   test('a burst fetches once: later pushes find it marked received', () async {

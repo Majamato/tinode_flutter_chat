@@ -11,6 +11,7 @@ import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/tinode_cache_limits.dart';
 import 'package:tinode_flutter_chat/src/search/domain/message_match.dart';
+import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
 import '../../support/fake_tinode_session.dart';
 import '../../support/fixtures.dart';
@@ -584,14 +585,13 @@ void main() {
         },
       );
       final cached = open(remote);
-      await cached.chatList();
       await cached.history(bob, limit: 32);
       remote.calls.clear();
 
-      pres(remote, bob, 2);
+      await cached.chatList();
       await until(() => remote.calls.contains('detach $bob'));
 
-      expect(remote.calls, [
+      expect(remote.calls.where((call) => call.contains(bob)), [
         'attach $bob',
         'markReceived $bob 2',
         'detach $bob',
@@ -824,6 +824,69 @@ void main() {
       expect(attaches(remote, bob), isEmpty);
     });
 
+    test('a pres del on me, which names no messages, takes the deleted '
+        'newest one from the cache and the unread count', () async {
+      final remote = FakeTinodeSession(
+        chats: [chat(bob, lastSeq: 2, lastMessageAt: at(2))],
+        histories: {
+          bob: [message(bob, 1), message(bob, 2)],
+        },
+      );
+      final cached = open(remote);
+      await cached.chatList();
+      await until(() => remote.calls.contains('detach $bob'));
+      remote.calls.clear();
+
+      final id = remote.recordDeletion(bob, const [SeqRange.single(2)]);
+      remote.emitPresence(
+        PresMessage(
+          topic: 'me',
+          event: PresenceEvent.deleted,
+          source: bob,
+          lastDeleteId: id,
+        ),
+      );
+      await until(() => remote.calls.contains('detach $bob'));
+
+      final latest = await cached.storedLatestMessages(topic: bob);
+      expect(latest[bob]?.message?.seq, 1);
+      expect(await cached.storedUncountedSeqs(), {
+        bob: {2},
+      });
+
+      // Read once: the same event again asks nothing.
+      remote.calls.clear();
+      remote.emitPresence(
+        PresMessage(
+          topic: 'me',
+          event: PresenceEvent.deleted,
+          source: bob,
+          lastDeleteId: id,
+        ),
+      );
+      await quiet();
+      expect(remote.calls, isEmpty);
+    });
+
+    test('an unread message deleted before it was fetched does not '
+        'count', () async {
+      final remote = FakeTinodeSession(
+        chats: [
+          chat(bob, lastSeq: 2, read: 1, lastDeleteId: 1, lastMessageAt: at(2)),
+        ],
+        histories: {
+          bob: [message(bob, 1)],
+        },
+      );
+      final cached = open(remote);
+      await cached.chatList();
+      await until(() => remote.calls.contains('detach $bob'));
+
+      expect(await cached.storedUncountedSeqs(), {
+        bob: {2},
+      });
+    });
+
     test('a pres msg the user sent from another device is read', () async {
       final remote = FakeTinodeSession(
         chats: [chat(bob, lastSeq: 1, read: 1, lastMessageAt: at(1))],
@@ -917,6 +980,87 @@ void main() {
       expect(remote.calls, isNot(contains(startsWith('publish'))));
       expect(remote.calls, isNot(contains('attach $bob')));
       expect(await store.outbox(), hasLength(1));
+    });
+  });
+
+  group('a group the user was removed from while away', () {
+    late FakeTinodeSession remote;
+    late CachedTinodeSession cached;
+
+    setUp(() async {
+      remote = FakeTinodeSession(
+        chats: [chat(friends, lastSeq: 1, read: 1, lastMessageAt: at(1))],
+        histories: {
+          friends: [message(friends, 1)],
+        },
+      );
+      cached = CachedTinodeSession(
+        remote,
+        ChatStore(ChatDatabase(NativeDatabase.memory())),
+        userId: alice,
+        latestDelay: Duration.zero,
+      );
+      addTearDown(cached.close);
+      await cached.chatList();
+      await cached.history(friends, limit: 32);
+      remote.emitStatus(
+        const Reconnecting(attempt: 1, retryIn: Duration(minutes: 1)),
+      );
+      remote.chats.clear();
+    });
+
+    Future<void> quiet() =>
+        Future<void>.delayed(const Duration(milliseconds: 50));
+
+    test('is not joined to send what waits, which goes', () async {
+      await cached.send(friends, const PlainText('hi'));
+      cached.markRead(friends, 1);
+      remote.calls.clear();
+
+      remote.emitStatus(const Connected());
+      await quiet();
+
+      expect(remote.calls, isNot(contains('attach $friends')));
+      expect(await cached.storedOutgoing(friends), isEmpty);
+      expect((await cached.storedChatList()).single.deleted, isNotNull);
+      expect((await cached.storedPage(friends, limit: 9)).messages, isNotEmpty);
+    });
+
+    test('is not joined by opening it', () async {
+      remote.emitStatus(const Connected());
+
+      await expectLater(
+        cached.attach(friends),
+        throwsA(isA<FormerGroupException>()),
+      );
+      expect(remote.calls, isNot(contains('attach $friends')));
+    });
+
+    test('is asked for no more on a link whose sync had it', () async {
+      remote.chats.add(chat(friends, lastSeq: 1, read: 1));
+      remote.emitStatus(const Connected());
+      await cached.chatList();
+      remote.calls.clear();
+
+      await cached.attach(friends);
+      expect(remote.calls, ['attach $friends']);
+    });
+
+    test('reading and deleting there stay on this device', () async {
+      remote.emitStatus(const Connected());
+      await cached.chat(friends);
+      remote.calls.clear();
+
+      cached.markRead(friends, 1);
+      await cached.delete(friends, const [
+        SeqRange.single(1),
+      ], forEveryone: false);
+      final older = await cached.olderPage(friends, before: 9, limit: 9);
+      await quiet();
+
+      expect(older.messages, isEmpty);
+      expect(older.reachedStart, isTrue);
+      expect(remote.calls, isEmpty);
     });
   });
 }

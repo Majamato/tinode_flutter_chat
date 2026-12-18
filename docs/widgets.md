@@ -42,7 +42,7 @@ business logic in UI files. Flutter's own guidance is in
   | `ChatOnlineDot` / `ChatMutedIcon` | `online` / `muted` | presence or the mute changes |
   | `ChatLastMessageTime` | `(lastMessageAt, unread and not muted)` | a message arrives |
   | `ChatUnreadBadge` | `(unread, muted)` | a message arrives or is read |
-  | `ChatPreviewLine` | typing, `chatPreviewBehind`, the preview | someone types, the cached newest message changes, or the chat falls behind |
+  | `ChatPreviewLine` | `isFormer`, typing, `chatPreviewBehind`, the preview | someone types, the cached newest message changes, the chat falls behind, or the user is out of the group |
   | `ChatLastSentTicks` | the preview's receipt, `chatPreviewBehind` | the user's last message gets further |
 
   A test (`chat_list_rebuild_test.dart`) checks that a new message in the top chat rebuilds only

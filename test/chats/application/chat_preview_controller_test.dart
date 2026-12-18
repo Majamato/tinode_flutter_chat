@@ -64,6 +64,65 @@ void main() {
     expect(server.calls, isNot(contains('history $friends')));
   });
 
+  test('with nothing cached, a chat on screen gets its preview, read or a '
+      'group, also one the next sync brings', () async {
+    final server = FakeTinodeSession(
+      chats: [
+        chat(carol, name: 'Carol', lastSeq: 1, read: 1, lastMessageAt: at(1)),
+        chat(bob, name: 'Bob', lastSeq: 1, read: 1, lastMessageAt: at(1)),
+      ],
+      histories: {
+        carol: [message(carol, 1, from: carol, text: 'hello')],
+        bob: [message(bob, 1)],
+        friends: [message(friends, 1, from: carol, text: 'hello all')],
+      },
+    );
+    server.memberLists[friends] = [member(carol, name: 'Carol')];
+    final fresh = (await loggedInContainer(server))
+      ..listen(chatListControllerProvider, (_, _) {})
+      ..listen(chatPreviewProvider(carol), (_, _) {})
+      ..listen(chatPreviewProvider(friends), (_, _) {});
+    ChatPreview? preview(String topic) =>
+        fresh.read(chatPreviewProvider(topic));
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 400 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    await until(() => preview(carol) != null);
+    expect(preview(carol)?.text, 'hello');
+
+    // The user was added to a group while offline.
+    server
+      ..chats.add(
+        chat(friends, name: 'Friends', lastSeq: 1, lastMessageAt: at(2)),
+      )
+      ..emitStatus(const Connected());
+    await until(() => preview(friends)?.senderName != null);
+    expect(preview(friends)?.text, 'hello all');
+    expect(preview(friends)?.senderName, 'Carol');
+    expect(server.calls, isNot(contains('history $bob')));
+  });
+
+  test('a chat scrolled away before its turn is not fetched', () async {
+    final waiting = container.listen(chatPreviewProvider(carol), (_, _) {});
+    session
+      ..chats.add(
+        chat(carol, name: 'Carol', lastSeq: 1, read: 1, lastMessageAt: at(4)),
+      )
+      ..emitStatus(
+        const Reconnecting(attempt: 1, retryIn: Duration(minutes: 1)),
+      );
+    await later();
+    waiting.close();
+    await later();
+    session.emitStatus(const Connected());
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(session.calls, isNot(contains('attach $carol')));
+  });
+
   test('with nothing cached, a pres msg brings the preview', () async {
     final server = FakeTinodeSession(
       chats: [

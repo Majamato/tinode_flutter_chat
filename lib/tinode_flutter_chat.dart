@@ -14,7 +14,8 @@ export 'package:tinode_dart_client/tinode_dart_client.dart'
         ReadPush,
         SubscriptionPush,
         TinodeConfig,
-        TinodePush;
+        TinodePush,
+        TopicKind;
 
 export 'src/app/presentation/tinode_appearance.dart'
     show TinodeAppearance, TinodeAppearancePalette;

@@ -7,6 +7,9 @@ import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 /// The code of a `ctrl` saying the server detached a topic on its own.
 const _evicted = 205;
 
+/// The refusal of a chat the user was never in.
+const _notFound = 404;
+
 /// A [TinodeSession] over a real `TinodeClient`.
 final class ClientTinodeSession implements TinodeSession {
   ClientTinodeSession(this._client) {
@@ -143,12 +146,48 @@ final class ClientTinodeSession implements TinodeSession {
 
   @override
   Future<Subscription?> chat(String topic) async {
+    if (!isAttached('me')) {
+      return _chatWithoutMe(topic);
+    }
     for (final s in await _client.getSubscriptions('me', chat: topic)) {
       if (s.topic == topic) {
         return s;
       }
     }
     return null;
+  }
+
+  /// [chat] from the user's own subscription to it and its description, which
+  /// the server gives without attaching anything.
+  Future<Subscription?> _chatWithoutMe(String topic) async {
+    final Subscription? own;
+    try {
+      own = (await _client.getSubscriptions(
+        topic,
+        userId: _client.userId,
+      )).firstOrNull;
+    } on ServerException catch (e) {
+      if (e.code == _notFound) {
+        return null;
+      }
+      rethrow;
+    }
+    if (own == null || own.deleted != null) {
+      return null;
+    }
+    final description = await _client.getDescription(topic);
+    return Subscription(
+      topic: topic,
+      // No `updated`: a list synced "if modified since" it could miss what
+      // changed in other chats before.
+      lastMessageAt: description?.lastMessageAt,
+      access: own.access,
+      lastSeq: description?.lastSeq ?? 0,
+      read: own.read,
+      received: own.received,
+      public: description?.public,
+      private: own.private ?? description?.private,
+    );
   }
 
   @override

@@ -24,6 +24,9 @@ void main() {
         chat(friends, name: 'Friends', lastMessageAt: at(2), mode: 'JRWPASDO'),
         chat(channel, name: 'News', lastMessageAt: at(3), mode: 'JRP'),
       ],
+      histories: {
+        friends: [message(friends, 1)],
+      },
     );
     session.memberLists[friends] = [
       member(alice, name: 'Alice', mode: 'JRWPASDO'),
@@ -115,30 +118,98 @@ void main() {
     expect(container.read(chatMembersControllerProvider(friends))[bob], isNull);
   });
 
-  test('a chat gone elsewhere leaves the list and fails when open', () async {
+  void gone(String topic) => session.emitPresence(
+    PresMessage(topic: 'me', event: PresenceEvent.gone, source: topic),
+  );
+
+  Future<List<String?>> storedTopics() async => [
+    for (final chat
+        in await container.read(activeSessionProvider)!.storedChatList())
+      chat.topic,
+  ];
+
+  test('a direct chat gone elsewhere leaves the list and fails when '
+      'open', () async {
+    open(bob);
+    await settle();
+
+    gone(bob);
+    await settle();
+
+    expect(container.read(chatListControllerProvider).contains(bob), isFalse);
+    expect(
+      container.read(chatControllerProvider(bob)).failure,
+      ChatFailure.gone,
+    );
+    expect(await storedTopics(), isNot(contains(bob)));
+  });
+
+  test('a group the user is no longer in stays, read only, until they delete '
+      'it', () async {
     open(friends);
     await settle();
+    final seqs = container.read(chatControllerProvider(friends)).seqs;
+    expect(seqs, isNotEmpty);
 
-    session.emitPresence(
-      const PresMessage(
-        topic: 'me',
-        event: PresenceEvent.gone,
-        source: friends,
-      ),
-    );
+    gone(friends);
     await settle();
+    final summary = container.read(chatSummaryProvider(friends))!;
+    expect((summary.isFormer, summary.canWrite), (true, false));
+    expect(
+      container.read(chatExitProvider(friends)),
+      ChatExit.deleteFormerGroup,
+    );
+    expect(container.read(chatControllerProvider(friends)).seqs, seqs);
 
+    // Also from the cache, and without asking the server for anything.
+    session
+      ..chats.removeWhere((c) => c.topic == friends)
+      ..calls.clear();
+    container
+      ..invalidate(chatListControllerProvider)
+      ..invalidate(chatControllerProvider(friends));
+    await settle();
+    await settle();
+    expect(container.read(chatSummaryProvider(friends))?.isFormer, isTrue);
+    expect(container.read(chatControllerProvider(friends)).seqs, seqs);
+    expect(session.calls, isNot(contains('attach $friends')));
+
+    session.emitStatus(
+      const Reconnecting(attempt: 1, retryIn: Duration(minutes: 1)),
+    );
+    expect(
+      await container
+          .read(chatActionsControllerProvider(friends).notifier)
+          .exit(ChatExit.deleteFormerGroup),
+      isTrue,
+    );
     expect(
       container.read(chatListControllerProvider).contains(friends),
       isFalse,
     );
-    expect(
-      container.read(chatControllerProvider(friends)).failure,
-      ChatFailure.gone,
-    );
-    final stored = await container
-        .read(activeSessionProvider)!
-        .storedChatList();
-    expect(stored.map((c) => c.topic), isNot(contains(friends)));
+    expect(await storedTopics(), isNot(contains(friends)));
+    expect(session.calls, isNot(contains('attach $friends')));
+    expect([...session.deletedChats, ...session.leftChats], isEmpty);
+  });
+
+  test('added to the group again, the open chat goes on', () async {
+    open(friends);
+    await settle();
+    gone(friends);
+    await settle();
+    session
+      ..calls.clear()
+      ..emitPresence(
+        const PresMessage(
+          topic: 'me',
+          event: PresenceEvent.access,
+          source: friends,
+        ),
+      );
+    await settle();
+    await settle();
+
+    expect(container.read(chatSummaryProvider(friends))?.isFormer, isFalse);
+    expect(session.calls, contains('attach $friends'));
   });
 }

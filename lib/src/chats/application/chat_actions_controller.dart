@@ -12,7 +12,8 @@ part 'chat_actions_controller.g.dart';
 
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.
-/// They need the link: offline they fail with a lost connection.
+/// They need the link: offline they fail with a lost connection, but for
+/// deleting a group the user is no longer in.
 @riverpod
 class ChatActionsController extends _$ChatActionsController {
   @override
@@ -26,6 +27,8 @@ class ChatActionsController extends _$ChatActionsController {
         await session.deleteChat(topic);
       case ChatExit.leaveGroup:
         await session.leaveChat(topic);
+      case ChatExit.deleteFormerGroup:
+        await session.forgetChat(topic);
     }
     if (ref.mounted) {
       ref.read(chatListControllerProvider.notifier).remove(topic);

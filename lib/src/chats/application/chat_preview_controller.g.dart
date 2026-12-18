@@ -16,7 +16,8 @@ part of 'chat_preview_controller.dart';
 /// It never asks the server itself: a chat this device isn't attached to
 /// gets no message content, only `pres msg`, and the session's latest
 /// catch-up fetches the newest messages (and the members a preview needs)
-/// into the cache. Until then, or while offline, a chat keeps the preview
+/// into the cache, also those of each chat whose preview shows
+/// ([chatPreview]). Until then, or while offline, a chat keeps the preview
 /// of its newest cached message.
 
 @ProviderFor(ChatPreviewController)
@@ -30,7 +31,8 @@ final chatPreviewControllerProvider = ChatPreviewControllerProvider._();
 /// It never asks the server itself: a chat this device isn't attached to
 /// gets no message content, only `pres msg`, and the session's latest
 /// catch-up fetches the newest messages (and the members a preview needs)
-/// into the cache. Until then, or while offline, a chat keeps the preview
+/// into the cache, also those of each chat whose preview shows
+/// ([chatPreview]). Until then, or while offline, a chat keeps the preview
 /// of its newest cached message.
 final class ChatPreviewControllerProvider
     extends $NotifierProvider<ChatPreviewController, Map<String, ChatPreview>> {
@@ -42,7 +44,8 @@ final class ChatPreviewControllerProvider
   /// It never asks the server itself: a chat this device isn't attached to
   /// gets no message content, only `pres msg`, and the session's latest
   /// catch-up fetches the newest messages (and the members a preview needs)
-  /// into the cache. Until then, or while offline, a chat keeps the preview
+  /// into the cache, also those of each chat whose preview shows
+  /// ([chatPreview]). Until then, or while offline, a chat keeps the preview
   /// of its newest cached message.
   ChatPreviewControllerProvider._()
     : super(
@@ -82,7 +85,8 @@ String _$chatPreviewControllerHash() =>
 /// It never asks the server itself: a chat this device isn't attached to
 /// gets no message content, only `pres msg`, and the session's latest
 /// catch-up fetches the newest messages (and the members a preview needs)
-/// into the cache. Until then, or while offline, a chat keeps the preview
+/// into the cache, also those of each chat whose preview shows
+/// ([chatPreview]). Until then, or while offline, a chat keeps the preview
 /// of its newest cached message.
 
 abstract class _$ChatPreviewController
@@ -105,17 +109,23 @@ abstract class _$ChatPreviewController
   }
 }
 
-/// The preview of [topic]'s newest cached message, if there is one.
+/// The preview of [topic]'s newest cached message, if there is one. While
+/// something watches it, e.g. the chat's row, the session keeps that message
+/// the newest.
 
 @ProviderFor(chatPreview)
 final chatPreviewProvider = ChatPreviewFamily._();
 
-/// The preview of [topic]'s newest cached message, if there is one.
+/// The preview of [topic]'s newest cached message, if there is one. While
+/// something watches it, e.g. the chat's row, the session keeps that message
+/// the newest.
 
 final class ChatPreviewProvider
     extends $FunctionalProvider<ChatPreview?, ChatPreview?, ChatPreview?>
     with $Provider<ChatPreview?> {
-  /// The preview of [topic]'s newest cached message, if there is one.
+  /// The preview of [topic]'s newest cached message, if there is one. While
+  /// something watches it, e.g. the chat's row, the session keeps that message
+  /// the newest.
   ChatPreviewProvider._({
     required ChatPreviewFamily super.from,
     required String super.argument,
@@ -167,9 +177,11 @@ final class ChatPreviewProvider
   }
 }
 
-String _$chatPreviewHash() => r'e24adad4e19a1ce9a22c80b582c92329ea65c0af';
+String _$chatPreviewHash() => r'66d71ce7e1f0f3bcf18ebc27df282115a2a3cab8';
 
-/// The preview of [topic]'s newest cached message, if there is one.
+/// The preview of [topic]'s newest cached message, if there is one. While
+/// something watches it, e.g. the chat's row, the session keeps that message
+/// the newest.
 
 final class ChatPreviewFamily extends $Family
     with $FunctionalFamilyOverride<ChatPreview?, String> {
@@ -182,11 +194,103 @@ final class ChatPreviewFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// The preview of [topic]'s newest cached message, if there is one.
+  /// The preview of [topic]'s newest cached message, if there is one. While
+  /// something watches it, e.g. the chat's row, the session keeps that message
+  /// the newest.
 
   ChatPreviewProvider call(String topic) =>
       ChatPreviewProvider._(argument: topic, from: this);
 
   @override
   String toString() => r'chatPreviewProvider';
+}
+
+/// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+/// which builds again with each preview.
+
+@ProviderFor(_latestWatch)
+final _latestWatchProvider = _LatestWatchFamily._();
+
+/// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+/// which builds again with each preview.
+
+final class _LatestWatchProvider extends $FunctionalProvider<void, void, void>
+    with $Provider<void> {
+  /// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+  /// which builds again with each preview.
+  _LatestWatchProvider._({
+    required _LatestWatchFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'_latestWatchProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$_latestWatchHash();
+
+  @override
+  String toString() {
+    return r'_latestWatchProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<void> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  void create(Ref ref) {
+    final argument = this.argument as String;
+    return _latestWatch(ref, argument);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(void value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is _LatestWatchProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$_latestWatchHash() => r'15d2dc4f4897d86b21a4716b6162c504f388d8c7';
+
+/// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+/// which builds again with each preview.
+
+final class _LatestWatchFamily extends $Family
+    with $FunctionalFamilyOverride<void, String> {
+  _LatestWatchFamily._()
+    : super(
+        retry: null,
+        name: r'_latestWatchProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Holds `ChatSession.watchLatest` of [topic], apart from [chatPreview],
+  /// which builds again with each preview.
+
+  _LatestWatchProvider call(String topic) =>
+      _LatestWatchProvider._(argument: topic, from: this);
+
+  @override
+  String toString() => r'_latestWatchProvider';
 }

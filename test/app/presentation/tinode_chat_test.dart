@@ -204,7 +204,7 @@ void main() {
     expect(session.calls, contains(startsWith('delete $bob')));
   });
 
-  testWidgets('logging out shows the login screen and tells the host', (
+  testWidgets('logging out without the tab bar shows the login screen', (
     tester,
   ) async {
     var loggedOut = 0;
@@ -216,6 +216,8 @@ void main() {
     );
 
     await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
@@ -430,6 +432,20 @@ void main() {
       expect(session.calls, isNot(contains('suspend')));
       expect(session.calls, contains('resume'));
     });
+  });
+
+  testWidgets('opening a chat tells the host it was read', (tester) async {
+    final read = <String>[];
+    await pumpTinodeChat(
+      tester,
+      session,
+      credentials: TinodeCredentials.token(session.token),
+      onChatRead: read.add,
+    );
+    expect(read, isEmpty);
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(read.toSet(), {bob});
   });
 
   group('network changes', () {

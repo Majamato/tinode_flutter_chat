@@ -296,7 +296,9 @@ failed     ── reconnect() ────────────► connecting
   (`keepOpen`), and the grace starts when the call ends. A call that begins while the session is
   suspended, accepted on the system call screen, resumes it; `wake()` resumes it for one grace,
   e.g. to hang up a call declined there. Showing the app cancels the timer and resumes, which
-  also probes a socket that stayed open but may have died while the phone slept.
+  also probes a socket that stayed open but may have died while the phone slept. A push doesn't
+  resume it (see **Push fetch**); `holdOpen` only keeps a session open past its grace while it
+  fetches one. The policy's state says whether the app is on screen.
 - **Network hints:** `NetworkMonitor` (data, over `connectivity_plus`: OS callbacks, no polling)
   reports network changes to `NetworkPolicy`. After 1 s of quiet (`networkSettle`) it probes a
   connected socket with a 4 s deadline, or retries at once while reconnecting with a network up.
@@ -334,12 +336,26 @@ cache. `CachedTinodeSession` decorates the server session:
   and messages. As in Tinode's own apps, no chat goes because a listing left it out, and a list
   cut at the server's `max_results` (1024) isn't detected. A sync fetches messages only for the
   direct chats with unread ones (the latest catch-up), so their badges leave out a call's later
-  states, which Tinode's apps count. `chat(topic)`
+  states, which Tinode's apps count, and for the rows on screen. `chat(topic)`
   fetches one chat (`get sub` on `me` with `topic`), with its `public`, instead of the list.
-- **Chats that go.** Deleting or leaving a chat (`deleteChat`, `leaveChat`) and `pres gone` on
-  `me` (the chat was deleted, or the user removed from it, here or on another device) forget it:
-  its row, members, messages and outbox, staged files included (`ChatStore.deleteChat`). The
-  session no longer counts it as attached, nor does the client after a reconnect.
+  Without `me` attached it asks the chat itself: the server gives the user's own subscription
+  and a description of a chat that isn't attached.
+- **Chats that go.** Deleting or leaving a chat (`deleteChat`, `leaveChat`), and `pres gone` on
+  `me` for a direct chat, forget it: its row, members, messages and outbox, staged files included
+  (`ChatStore.deleteChat`). The session no longer counts it as attached, nor does the client after
+  a reconnect.
+- **Former groups.** A group that goes otherwise (`pres gone`, or `deleted` in a sync: the user was
+  removed, left on another device, or the owner deleted it; the server doesn't say which) stays to
+  be read. `ChatStore.loseChat` sets its row's `Subscription.deleted`, which a merge keeps until
+  the user is in it again; its outbox goes. Nothing attaches it (`FormerGroupException`), since
+  the server takes attaching as joining and would take a removed user back. So before the first
+  attach of a known group on each link, unless a list sync told already, `_attach` asks for the
+  chat; the client does the same before it attaches a group again after a drop. `forgetChat`
+  deletes it from the device.
+- **Deletions.** A session attached to the chat hears which seqs (`pres del` with `delseq`). On
+  `me` comes only the new delete ID: it is stored as the chat's `lastDeleteId` and the latest
+  catch-up reads the delete log, once per ID. A sync that brings a newer one does the same for
+  the chats it catches up.
 - **Outbox.** `send`, `delete` and offline read markers are rows in the `outbox` table, drained in
   order per topic whenever the link is up (at start, on `Connected`, after a change, after a
   backoff). A message carries its client ID in its head; one sent without a reply (`in_flight`) is
@@ -424,7 +440,10 @@ cache. `CachedTinodeSession` decorates the server session:
    `read` when the user sent it.
 3. After a reconnect the list syncs again: presence sent while the link was down is never
    replayed.
-4. `unread = lastSeq − read`. Order is by `lastMessageAt`, newest first.
+4. `unread = lastSeq − read`, less what the cache shows isn't an unread message: updates of calls,
+   and seqs that were deleted. Order is by `lastMessageAt`, newest first. A direct chat with no
+   message isn't shown (`ChatSummary.isListed`): the server makes one for both as soon as someone
+   opens it. It stays in `byTopic`, so its first message, also one in the outbox, shows it.
 5. Presence is live only: the cache keeps no `online`, so the cached list shows everyone offline.
    A full `get sub` carries `online` per chat; with "if modified since" the server sends a stub
    (`{topic, online: true, acs: {}}`) for each unchanged chat that is online (observed), so after
@@ -468,8 +487,10 @@ ChatPreview>>`):
    gets the marker without a second attach. A chat list sync queues only the direct chats with
    unread messages, newest first: an unread count leaves out a call's later states only once the
    cache has them. While the calls history or the call search shows (`watchCalls`), each sync and
-   the start of the watch queue every direct chat, dropped from the queue when the watch ends. A push
-   queues its chat too (`applyPush`; see **Push fetch**). Offline, the queue waits for
+   the start of the watch queue every direct chat, dropped from the queue when the watch ends. A row
+   on screen watches its chat likewise (`chatPreview`, `watchLatest`), so it gets its preview
+   after a fresh login, or in a group joined while away; scrolled off before its turn, it leaves
+   the queue. A push queues its chat too (`applyPush`; see **Push fetch**). Offline, the queue waits for
    `Connected`.
 2. It reads them all on build, then reads a chat again when `ChatSession.storedChanges` names it:
    the cached session fires it after it stores a live message, a fetched page or the members,
@@ -529,12 +550,14 @@ ChatPreview>>`):
 2. History pages, live messages and sent outbox messages all merge through
    `ChatState.withMessages`, keyed by seq; a numbered copy of an outgoing message (the outbox's ack
    or the server's echo, whichever comes first) replaces it by client ID.
-3. What the user sees is marked read on the server and in the chat list.
+3. What the user sees is marked read on the server and in the chat list. While the app is hidden
+   nothing is: the newest marker waits until it is shown (`BackgroundPolicy`).
 4. Scrolling to the top calls `loadOlder()`. Closing the screen disposes the provider, which
    detaches from the topic.
 5. After a reconnect it catches up. When a full page came back the gap is too wide to show:
    `ChatState.restartedWith` starts over from that page, keeping the outbox, and older pages fill
-   in from the cache and the server. Deletions remove their bubbles (`withoutSeqs`).
+   in from the cache and the server. Deletions remove their bubbles (`withoutSeqs`). Messages a
+   push put in the cache while the link was down show first, as soon as the app does.
 6. A message that replaces another (`head.replace`, as the server does to record a call's progress)
    is no bubble of its own: it updates its target, or waits in `ChatState.pending` until an older
    page brings the target. `firstSeq` and `lastSeq` count every seq seen, updates included, so
@@ -637,7 +660,8 @@ during a call doesn't end the call.
     with the token, send `hang-up` (the callee needs no attach for it), close.
 
 **Push fetch** (`TinodeMessages.handlePush`, `handleMessagePush`), in the host's background
-handler, after `TinodeCalls.handlePush`, as Tinode's own apps do on a push:
+handler, after `TinodeCalls.handlePush`, and for the pushes that arrive on screen, as Tinode's own
+apps do on a push:
 
 1. A new message (`MessagePush` with a `seq`, no call state): its chat is brought up to it and the
    received marker sent while attached, so the sender sees it delivered and the chat shows it
@@ -645,23 +669,30 @@ handler, after `TinodeCalls.handlePush`, as Tinode's own apps do on a push:
    happens without the host's token or a user on the device (`ChatStoreOpener.lastUser`).
 2. While the app lives in the process, its session does it: `PushRelay`, alive while a user is
    logged in, registers an `AppPushPort` with the `IsolateNameServer`, named after the server.
-   `relayToApp` sends it the push; it answers `taken` at once, wakes a suspended session for one
-   grace (`BackgroundPolicy.wake`), runs `ChatSession.applyPush` within `appPushTimeout` (12 s)
-   and answers with the names. A port that doesn't answer within `relayAckTimeout` (1 s) was left
-   by an app that is gone: it is unregistered and the push handled alone. So while the app lives
-   there is no second login, connection or writer of the cache.
+   `relayToApp` sends it the push; it answers `taken` at once, runs `ChatSession.applyPush` within
+   `appPushTimeout` (12 s) and answers with the names. A port that doesn't answer within
+   `relayAckTimeout` (1 s) was left by an app that is gone: it is unregistered and the push
+   handled alone. A suspended session stays suspended: resuming it attaches `me`, which shows the
+   user online. `applyPushApart` fetches over a connection apart instead, with a passive session
+   on the same cache, closed after; the chat list then reads that chat from the cache.
 3. Alone, within `backgroundPushTimeout` (15 s): it opens the cache, and when the push needs the
    server (a message not yet marked received, a chat the cache lacks) connects with
-   `TinodeConfig.background` (`hi bkg`, so the server defers the user's online status by 5 s and a
-   short fetch never shows them online), logs in with the token, and runs `applyPush` on a
+   `TinodeConfig.background`, logs in with the token, and runs `applyPush` on a
    **passive** `CachedTinodeSession`, which never drains the outbox, uploads, compresses, seeds
-   the call log or prunes. A chat the cache lacks is fetched with `me` attached for it. Every
+   the call log or prunes. It never attaches `me`, not even for a chat the cache lacks, so it
+   never shows the user online. (`hi bkg` is meant to defer that by 5 s, but the server ignores
+   it: observed, and in its source.) Every
    step leaves the cache consistent; a failure is logged and the app catches up when it opens.
    The cache keeps a write-ahead log with `busy_timeout`, so an app opened meanwhile waits rather
    than failing.
 4. It returns `TinodePushNames`, the chat's name and a group's sender, from the cache
    (`storedPushNames`). `TinodeMessages.cachedNames` reads them without the server, so the host
    can show the notification at once and name it better once the fetch is done.
+5. `TinodePushNames.notify` says whether to show one (`pushNotifies`, and `PushRelay` for the chat
+   on screen). While the app lives the server's `silent` is ignored: it is set whenever a session
+   of the user is attached to the chat, e.g. one fetching the push before.
+   `TinodeChat.onChatRead` (`ReadChats`) takes notifications back. It goes by the chat list, since
+   in a direct chat the server's `read` push names the reader, not the chat.
 
 **Message search** (`MessageSearchController(topic)`, autoDispose, sync
 `Notifier<MessageSearchState>`), within one chat, from the search button in its app bar:
@@ -788,7 +819,8 @@ and
 | The profile fails to load, e.g. offline | `ErrorRetryView` in place of the profile |
 | Saving the profile or its photo fails | Text under the profile's fields |
 | Deleting the account, deleting or leaving a chat, or removing a member fails | Snack bar; nothing changes |
-| An open chat is deleted, or the user removed (`pres gone`) | "No longer available" in place of the messages, no composer |
+| An open direct chat is deleted (`pres gone`) | "No longer available" in place of the messages, no composer |
+| The user is no longer in a group | It stays, read only, with a notice in place of the composer and in its row |
 | Message search fails | `ErrorRetryView` in place of the results |
 | A message picked from message search can't be shown (deleted, or offline and not cached) | Snack bar in the chat |
 | Pruning the cache or the files fails | Logged; the cache stays as it was |
@@ -804,5 +836,5 @@ Only what `lib/tinode_flutter_chat.dart` exports is public: `TinodeChat`, `Tinod
 (`TinodeAppearancePalette`), `TinodeChatStrings`, `TinodeChatIcons`,
 `TinodeBubble` (`TinodeBubbleKind`, `TinodeBubbleStatus`), `TinodeBubbleBuilder`, and the
 client's `TinodeConfig`, `LoginResult`, `DevicePlatform` and `TinodePush` (`MessagePush`,
-`SubscriptionPush`, `ReadPush`). Everything else may change freely. Every exported symbol
+`SubscriptionPush`, `ReadPush`) and `TopicKind`. Everything else may change freely. Every exported symbol
 carries dartdoc. Adding an export is an API decision: keep the list short.

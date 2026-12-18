@@ -293,7 +293,10 @@ final class FakeTinodeSession implements TinodeSession {
 
   @override
   void resume({Duration? probeTimeout}) => calls.add(
-    probeTimeout == null ? 'resume' : 'resume probe ${probeTimeout.inSeconds}s',
+    [
+      'resume',
+      if (probeTimeout != null) 'probe ${probeTimeout.inSeconds}s',
+    ].join(' '),
   );
 
   @override

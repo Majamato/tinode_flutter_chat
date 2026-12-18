@@ -76,11 +76,12 @@ void main() {
     expect(find.byType(FindPeopleScreen), findsNothing);
     expect(session.calls, contains('attach $bob'));
 
-    // Back goes straight to the chat list, which now has the chat.
+    // Back goes straight to the chat list, without the chat: nobody wrote
+    // in it yet.
     await tester.tap(find.byTooltip('Back to chats'));
     await tester.pumpAndSettle();
     expect(find.text(strings.chatListTitle), findsOneWidget);
-    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Bob'), findsNothing);
   });
 
   testWidgets('a search that finds no one says so', (tester) async {

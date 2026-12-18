@@ -32,6 +32,7 @@ import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outbox_retry.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outgoing_message.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/tinode_cache_limits.dart';
+import 'package:tinode_flutter_chat/src/push/data/push_needs_link.dart';
 import 'package:tinode_flutter_chat/src/push/data/stored_push_names.dart'
     as push_names;
 import 'package:tinode_flutter_chat/src/push/domain/tinode_push_names.dart';
@@ -199,9 +200,17 @@ final class CachedTinodeSession implements ChatSession {
   /// live, so the latest catch-up leaves it alone.
   final _held = <String, int>{};
 
+  /// The chat list was synced on this link, so every group the user was
+  /// taken out of meanwhile is known; later ones come as `pres gone`.
+  var _membershipKnown = false;
+
   /// The `lastSeq` each chat was caught up to in this session, so a chat
   /// whose newest messages were deleted isn't fetched on every sync.
   final _latestFetchedAt = <String, int>{};
+
+  /// The delete ID each chat's deletions were read up to in this session:
+  /// the log may have nothing for this user.
+  final _deletionsReadAt = <String, int>{};
 
   /// A `pres msg` waits this long before its chat is caught up: a burst
   /// fetches once, and a fetch already under way (a call check) lands
@@ -215,9 +224,13 @@ final class CachedTinodeSession implements ChatSession {
   /// How many times the calls history watches ([watchCalls]).
   var _callWatchers = 0;
 
-  /// Queued only for the calls history: dropped if it closes before
-  /// their turn.
-  final _callsQueued = <String>{};
+  /// How many times each chat's newest message is on screen
+  /// ([watchLatest]), in the order they came on it.
+  final _latestWatchers = <String, int>{};
+
+  /// Queued only for what is on screen, a chat's row or the calls history:
+  /// dropped if that goes before their turn.
+  final _queuedForScreen = <String>{};
 
   // Passed through.
 
@@ -290,16 +303,34 @@ final class CachedTinodeSession implements ChatSession {
   @override
   Future<LoginResult> loginToken(String token) => _remote.loginToken(token);
 
-  /// Counted in [_held] too, from the moment it is asked.
+  /// Counted in [_held] too, from the moment it is asked. Throws a
+  /// [FormerGroupException] for a group the user is no longer in.
   @override
   Future<String> attach(String topic) async {
     _hold(topic);
     try {
-      return await _remote.attach(topic);
+      return await _attach(topic);
     } on Object {
       _release(topic);
       rethrow;
     }
+  }
+
+  /// Attaches [topic] on the server, which takes it as joining a group: one
+  /// the user was removed from meanwhile would take them back. So a group
+  /// this device knows is asked for first, unless this link's chat list
+  /// told already.
+  Future<String> _attach(String topic) async {
+    if (TopicKind.of(topic) == TopicKind.group && !_remote.isAttached(topic)) {
+      await _writes;
+      final known = await _store.chat(topic);
+      if (known != null &&
+          (known.deleted != null || !_membershipKnown) &&
+          await chat(topic) == null) {
+        throw const FormerGroupException();
+      }
+    }
+    return _remote.attach(topic);
   }
 
   @override
@@ -359,6 +390,9 @@ final class CachedTinodeSession implements ChatSession {
     _held.remove(topic);
     await _write(() => _forgetChat(topic));
   }
+
+  @override
+  Future<void> forgetChat(String topic) => _write(() => _forgetChat(topic));
 
   @override
   Future<LoginResult> createAccount({
@@ -522,9 +556,10 @@ final class CachedTinodeSession implements ChatSession {
   ///
   /// It fetches no messages but those of the direct chats with unread
   /// ones, whose badges leave out a call's later states only once the cache
-  /// has them: a chat's come with a `pres msg`, a push, or when it is
-  /// opened. While the calls history shows, every direct chat is caught up
-  /// after it ([watchCalls]).
+  /// has them, and then of the chats on screen ([watchLatest]): the others'
+  /// come with a `pres msg`, a push, or when they are opened. While the
+  /// calls history shows, every direct chat is caught up after it
+  /// ([watchCalls]).
   @override
   Future<List<Subscription>> chatList({DateTime? ifModifiedSince}) =>
       _chatListSync ??= _syncChatList().whenComplete(
@@ -545,7 +580,13 @@ final class CachedTinodeSession implements ChatSession {
       await _write(() => _forgetCallsOfChatsGone(logged, fetched));
     } else {
       await _store.mergeChats(fetched);
+      for (final chat in fetched) {
+        if (chat.deleted != null) {
+          await _write(() => _dropOutgoing(chat.topic!));
+        }
+      }
     }
+    _membershipKnown = _remote.status is Connected;
     final online = {
       for (final chat in fetched)
         if (chat.online) chat.topic,
@@ -554,6 +595,7 @@ final class CachedTinodeSession implements ChatSession {
     _queueLatest(
       _newestFirst(chats.where((c) => _isDirect(c) && c.lastSeq > c.read)),
     );
+    _queueForScreen(_latestWatchers.keys);
     if (_callWatchers > 0) {
       unawaited(_followCalls());
     }
@@ -632,6 +674,9 @@ final class CachedTinodeSession implements ChatSession {
   Future<Subscription?> _fetchChat(String topic) async {
     var fetched = await _remote.chat(topic);
     if (fetched == null) {
+      if (TopicKind.of(topic) == TopicKind.group) {
+        await _write(() => _loseChat(topic));
+      }
       return null;
     }
     if (!keepsPresence) {
@@ -686,6 +731,16 @@ final class CachedTinodeSession implements ChatSession {
     required int limit,
     int? since,
     int? before,
+  }) => _history(topic, limit: limit, since: since, before: before);
+
+  /// [history], which without [before] also covers up to [lastSeq]: the
+  /// chat's, known before asking, when its newest messages may be deleted.
+  Future<List<DataMessage>> _history(
+    String topic, {
+    required int limit,
+    int? since,
+    int? before,
+    int lastSeq = 0,
   }) async {
     final forgotten = _forgotten[topic];
     final page = await _remote.history(
@@ -700,7 +755,13 @@ final class CachedTinodeSession implements ChatSession {
         await _store.putMessages(
           topic,
           page,
-          covering: _covered(page, since: since, before: before, limit: limit),
+          covering: _covered(
+            page,
+            since: since,
+            before: before,
+            limit: limit,
+            lastSeq: lastSeq,
+          ),
         );
         if (page.lastOrNull case final newest?) {
           // The server's time: a `pres msg` brings none.
@@ -809,10 +870,15 @@ final class CachedTinodeSession implements ChatSession {
         continue;
       }
 
+      final since = covered.highestBelow(cursor);
+      if ((await _store.chat(topic))?.deleted != null) {
+        // A group the user is no longer in: on with what is here.
+        cursor = since ?? 1;
+        continue;
+      }
       if (_remote.status is! Connected) {
         break;
       }
-      final since = covered.highestBelow(cursor);
       final List<DataMessage> fetched;
       try {
         fetched = await history(
@@ -837,10 +903,14 @@ final class CachedTinodeSession implements ChatSession {
   Future<CatchUp> catchUp(String topic, {required int limit}) async {
     await _writes;
     final top = (await _store.coverage(topic)).top;
+    final lastSeq = switch (await _store.chat(topic)) {
+      final chat? when chat.lastDeleteId > 0 => chat.lastSeq,
+      _ => 0,
+    };
     if (top == null) {
       // Read first: the page may log calls of its own.
       final logged = (await _loggedTopics()).contains(topic);
-      final page = await history(topic, limit: limit);
+      final page = await _history(topic, limit: limit, lastSeq: lastSeq);
       if (logged) {
         // The log outlived the cache, and deletions may have gone by.
         await _syncDeletes(topic);
@@ -854,7 +924,12 @@ final class CachedTinodeSession implements ChatSession {
     // Asked together, one round trip; applied in order, the page first, so
     // that a deletion can't be undone by the page it came with.
     final deletes = _deletesSince(topic);
-    final page = await history(topic, since: top.high, limit: limit);
+    final page = await _history(
+      topic,
+      since: top.high,
+      limit: limit,
+      lastSeq: lastSeq,
+    );
     await _syncDeletes(topic, first: await deletes);
     return CatchUp(page, gap: page.length >= limit);
   }
@@ -1193,12 +1268,14 @@ final class CachedTinodeSession implements ChatSession {
     await _write(() async {
       final deleted = await _store.messagesInRanges(topic, ranges);
       await _store.deleteMessages(topic, ranges);
-      await _store.enqueueDelete(
-        topic,
-        ranges,
-        hard: forEveryone,
-        createdAt: clock.now().toUtc(),
-      );
+      if (!await _isFormer(topic)) {
+        await _store.enqueueDelete(
+          topic,
+          ranges,
+          hard: forEveryone,
+          createdAt: clock.now().toUtc(),
+        );
+      }
       await _forgetKeptFiles(deleted);
     });
     if (!_closed) {
@@ -1218,7 +1295,11 @@ final class CachedTinodeSession implements ChatSession {
       _remote.markRead(topic, seq);
     } else {
       unawaited(
-        _write(() => _store.enqueueRead(topic, seq, clock.now().toUtc())),
+        _write(() async {
+          if (!await _isFormer(topic)) {
+            await _store.enqueueRead(topic, seq, clock.now().toUtc());
+          }
+        }),
       );
       _kick();
     }
@@ -1287,7 +1368,10 @@ final class CachedTinodeSession implements ChatSession {
   /// Sends one topic's entries in order. False when the link went down.
   Future<bool> _drainTopic(String topic, List<OutboxEntry> entries) async {
     try {
-      await _remote.attach(topic);
+      await _attach(topic);
+    } on FormerGroupException {
+      // Its entries went with it.
+      return true;
     } on Object catch (e) {
       switch (retryDecisionFor(e)) {
         case RetryDecision.waitForConnection:
@@ -1879,6 +1963,22 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
+  @override
+  void watchLatest(String topic) {
+    _latestWatchers.update(topic, (count) => count + 1, ifAbsent: () => 1);
+    _queueForScreen([topic]);
+  }
+
+  @override
+  void unwatchLatest(String topic) {
+    switch (_latestWatchers[topic]) {
+      case final count? when count > 1:
+        _latestWatchers[topic] = count - 1;
+      case _:
+        _latestWatchers.remove(topic);
+    }
+  }
+
   /// Acts on [push], which the host's push service received while this
   /// session lives: a new message catches its chat up and marks it
   /// received, as a `pres msg` does but at once; a chat the cache lacks is
@@ -1896,20 +1996,25 @@ final class CachedTinodeSession implements ChatSession {
           return;
         }
         await _untilConnected();
-        if (await _store.chat(topic) == null &&
-            await _withMe(() => chat(topic)) == null) {
+        if (await _lacks(topic) && await chat(topic) == null) {
           // Not one of the user's chats.
           return;
         }
-        await _write(() => _store.advanceChat(topic, lastSeq: seq));
+        await _write(
+          () => _store.advanceChat(
+            topic,
+            lastSeq: seq,
+            lastMessageAt: push.sentAt,
+          ),
+        );
         final done = _latestDone.putIfAbsent(topic, Completer.new);
         _queueLatest([topic]);
         await done.future;
       case SubscriptionPush(:final topic):
         await _writes;
-        if (await _store.chat(topic) == null) {
+        if (await _lacks(topic)) {
           await _untilConnected();
-          await _withMe(() => chat(topic));
+          await chat(topic);
         }
       case _:
         break;
@@ -1919,17 +2024,47 @@ final class CachedTinodeSession implements ChatSession {
   @override
   Future<TinodePushNames> storedPushNames(TinodePush push) async {
     await _writes;
-    return push_names.storedPushNames(_store, push);
+    return push_names.storedPushNames(
+      _store,
+      push,
+      me: userId,
+      obeySilent: false,
+    );
   }
 
-  /// [fetch], with `me` attached as its `get sub` needs, and detached
-  /// again unless someone else holds it.
-  Future<T> _withMe<T>(Future<T> Function() fetch) async {
-    await attach('me');
+  @override
+  Future<void> applyPushApart(
+    TinodePush push,
+    Future<TinodeSession> Function() connect,
+  ) async {
+    await _writes;
+    if (!await pushNeedsLink(_store, push)) {
+      return applyPush(push);
+    }
+    final apart = CachedTinodeSession(
+      await connect(),
+      _store,
+      userId: userId,
+      files: _files,
+      calls: _calls,
+      keepsPresence: keepsPresence,
+      passive: true,
+    );
+    final heard = [
+      apart.storedChanges.listen(_changed),
+      apart.deletions.listen((deletion) {
+        if (!_closed) {
+          _deletions.add(deletion);
+        }
+      }),
+    ];
     try {
-      return await fetch();
+      await apart.applyPush(push);
     } finally {
-      unawaited(detach('me').then((_) {}, onError: (_) {}));
+      await apart._leave();
+      for (final subscription in heard) {
+        await subscription.cancel();
+      }
     }
   }
 
@@ -1938,6 +2073,15 @@ final class CachedTinodeSession implements ChatSession {
       await _remote.statusChanges.firstWhere((s) => s is Connected);
     }
   }
+
+  /// Whether [topic] is a group the user is no longer in.
+  Future<bool> _isFormer(String topic) async =>
+      (await _store.chat(topic))?.deleted != null;
+
+  /// Whether the cache has no chat [topic], or lost it: the server may have
+  /// given it since.
+  Future<bool> _lacks(String topic) async =>
+      await _store.chat(topic) == null || await _isFormer(topic);
 
   static bool _isDirect(Subscription chat) =>
       TopicKind.of(chat.topic!) == TopicKind.direct;
@@ -1959,41 +2103,57 @@ final class CachedTinodeSession implements ChatSession {
   Future<void> _followCalls() async {
     try {
       await _writes;
-      final topics = _newestFirst(
-        (await _store.chats()).where((c) => _isDirect(c) && c.lastSeq > 0),
-      );
-      _callsQueued.addAll(
-        topics.where(
-          (t) => !_latestQueue.contains(t) && !_latestRunning.contains(t),
+      _queueForScreen(
+        _newestFirst(
+          (await _store.chats()).where((c) => _isDirect(c) && c.lastSeq > 0),
         ),
       );
-      _queueLatest(topics, forCalls: true);
     } on Object catch (e, stackTrace) {
       _log('Could not read the chats for the calls history', e, stackTrace);
     }
   }
 
-  /// The chat's `lastSeq` when the cache is behind it and this session
-  /// hasn't caught it up that far yet; else null.
-  Future<int?> _behindAt(String topic) async {
-    final lastSeq = (await _store.chat(topic))?.lastSeq ?? 0;
+  /// Whether the cache lacks messages of [chat] up to its `lastSeq`, or
+  /// still holds some deleted since, as far as this session hasn't caught
+  /// it up yet.
+  Future<bool> _isBehind(Subscription chat) async {
+    final topic = chat.topic!;
     final top = (await _store.coverage(topic)).top;
     final covered = (top?.high ?? 1) - 1;
-    return lastSeq > covered && lastSeq > (_latestFetchedAt[topic] ?? 0)
-        ? lastSeq
-        : null;
+    if (chat.lastSeq > covered &&
+        chat.lastSeq > (_latestFetchedAt[topic] ?? 0)) {
+      return true;
+    }
+    return top != null &&
+        chat.lastDeleteId > (_deletionsReadAt[topic] ?? 0) &&
+        chat.lastDeleteId > await _store.syncedDeleteId(topic);
   }
+
+  /// Queues [topics] for the latest catch-up as long as they are on screen.
+  void _queueForScreen(Iterable<String> topics) {
+    final queued = topics.toList();
+    _queuedForScreen.addAll(
+      queued.where(
+        (t) => !_latestQueue.contains(t) && !_latestRunning.contains(t),
+      ),
+    );
+    _queueLatest(queued, forScreen: true);
+  }
+
+  bool _isOnScreen(String topic) =>
+      _latestWatchers.containsKey(topic) ||
+      _callWatchers > 0 && TopicKind.of(topic) == TopicKind.direct;
 
   /// Queues [topics], in order, for the latest catch-up, and starts
   /// workers for them; with none, resumes what is queued. Unless
-  /// [forCalls], they run even if the calls history closes first.
-  void _queueLatest(Iterable<String> topics, {bool forCalls = false}) {
+  /// [forScreen], they run even if they leave the screen first.
+  void _queueLatest(Iterable<String> topics, {bool forScreen = false}) {
     if (_closed) {
       return;
     }
     for (final topic in topics) {
-      if (!forCalls) {
-        _callsQueued.remove(topic);
+      if (!forScreen) {
+        _queuedForScreen.remove(topic);
       }
       if (_latestRunning.contains(topic)) {
         _latestAgain.add(topic);
@@ -2034,8 +2194,8 @@ final class CachedTinodeSession implements ChatSession {
           _latestQueue.isNotEmpty) {
         final topic = _latestQueue.first;
         _latestQueue.remove(topic);
-        if (_callsQueued.remove(topic) && _callWatchers == 0) {
-          // The calls history closed meanwhile.
+        if (_queuedForScreen.remove(topic) && !_isOnScreen(topic)) {
+          // It left the screen meanwhile.
           continue;
         }
         _latestRunning.add(topic);
@@ -2062,20 +2222,20 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
-  /// Brings [topic] up to its `lastSeq`: the messages the cache lacks,
-  /// with the members its preview needs, then the received marker, sent
-  /// while attached: the server keeps none from a session that isn't, once
-  /// it unloaded the topic. A chat the app holds (open, or checked for a
-  /// call) gets its messages from whoever holds it: only the marker goes,
-  /// once it is attached. False when the link went down.
+  /// Brings [topic] up to its `lastSeq`: the messages the cache lacks, less
+  /// those deleted since, with the members its preview needs. Then the
+  /// received marker, sent while attached: the server keeps none from a
+  /// session that isn't, once it unloaded the topic. A chat the app holds
+  /// (open, or checked for a call) gets its messages from whoever holds it:
+  /// only the marker goes, once it is attached. False when the link went.
   Future<bool> _catchUpLatest(String topic) async {
     await _writes;
     final chat = await _store.chat(topic);
-    if (chat == null || _closed) {
+    if (chat == null || chat.deleted != null || _closed) {
       return true;
     }
     final lastSeq = chat.lastSeq;
-    final behind = await _behindAt(topic) != null;
+    final behind = await _isBehind(chat);
     final unmarked =
         chat.received < lastSeq && lastSeq > (_latestFetchedAt[topic] ?? 0);
     if (!behind && !unmarked) {
@@ -2091,7 +2251,9 @@ final class CachedTinodeSession implements ChatSession {
       return true;
     }
     try {
-      await _remote.attach(topic);
+      await _attach(topic);
+    } on FormerGroupException {
+      return true;
     } on ConnectionClosedException {
       return false;
     } on Object catch (e, stackTrace) {
@@ -2103,6 +2265,7 @@ final class CachedTinodeSession implements ChatSession {
     try {
       if (behind) {
         await catchUp(topic, limit: _latestPage);
+        _deletionsReadAt[topic] = chat.lastDeleteId;
         await _fetchPreviewMembers(topic, TopicKind.of(topic));
       }
       markReceived(topic, lastSeq);
@@ -2216,9 +2379,27 @@ final class CachedTinodeSession implements ChatSession {
           )
           when topic != 'me' && deletedRanges.isNotEmpty:
         unawaited(_write(() => _onDeleted(presence)));
+      case PresMessage(
+            topic: 'me',
+            event: PresenceEvent.deleted,
+            :final lastDeleteId?,
+          )
+          when source != null:
+        // Which messages went isn't said here, as it is to an attached
+        // chat: the catch-up reads it from the delete log.
+        unawaited(
+          _write(() => _store.advanceChat(source, lastDeleteId: lastDeleteId)),
+        );
+        _queueLatestSoon(source);
       case PresMessage(topic: 'me', event: PresenceEvent.gone)
           when source != null:
-        unawaited(_write(() => _forgetChat(source)));
+        unawaited(
+          _write(
+            () => TopicKind.of(source) == TopicKind.group
+                ? _loseChat(source)
+                : _forgetChat(source),
+          ),
+        );
       case PresMessage(topic: 'me', event: PresenceEvent.offline)
           when source != null && keepsPresence:
         // `off` carries no time and comes a few seconds late: close enough.
@@ -2271,8 +2452,17 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
-  /// The chat was deleted, or this user left or was removed: its cache,
-  /// calls, kept files and queued messages go.
+  /// The user is no longer in the group [topic]: removed, left on another
+  /// device, or it was deleted. What is here of it stays to be read; what
+  /// waited to be sent goes.
+  Future<void> _loseChat(String topic) async {
+    await _store.loseChat(topic);
+    await _dropOutgoing(topic);
+    _changed(topic);
+  }
+
+  /// The chat was deleted, or the user left it here: its cache, calls, kept
+  /// files and queued messages go.
   Future<void> _forgetChat(String topic) async {
     _forgotten.update(topic, (times) => times + 1, ifAbsent: () => 1);
     await _quietly(
@@ -2280,6 +2470,15 @@ final class CachedTinodeSession implements ChatSession {
       () => _calls.deleteChat(topic),
     );
     _changed(topic);
+    final stored = await _store.messagesInRanges(topic);
+    await _dropOutgoing(topic);
+    await _store.deleteChat(topic);
+    await _forgetKeptFiles(stored);
+  }
+
+  /// Drops what waits in the outbox for [topic], its staged files, and the
+  /// upload or compression that may run for it.
+  Future<void> _dropOutgoing(String topic) async {
     if (_uploading case final uploading?
         when (await _store.outboxByClientId(uploading))?.topic == topic) {
       _abortUpload();
@@ -2288,10 +2487,7 @@ final class CachedTinodeSession implements ChatSession {
         when (await _store.outboxByClientId(compressing))?.topic == topic) {
       _stopCompression();
     }
-    final stored = await _store.messagesInRanges(topic);
-    final dropped = await _store.deleteChat(topic);
-    await _forgetKeptFiles(stored);
-    for (final entry in dropped) {
+    for (final entry in await _store.dropOutbox(topic)) {
       if (entry.attachment case final attachment?) {
         await _quietly(
           'Could not delete a staged file',
@@ -2329,6 +2525,7 @@ final class CachedTinodeSession implements ChatSession {
       _kick();
       _queueLatest(const []);
     } else {
+      _membershipKnown = false;
       // Started over on the next connect.
       _abortUpload();
     }
@@ -2411,6 +2608,13 @@ final class CachedTinodeSession implements ChatSession {
     if (_closed) {
       return;
     }
+    await _leave();
+    await _store.close();
+    await _quietly('Could not close the call log', _calls.close);
+  }
+
+  /// Ends the session, less the caches.
+  Future<void> _leave() async {
     _closed = true;
     _retry?.cancel();
     _uploadRetry?.cancel();
@@ -2431,24 +2635,25 @@ final class CachedTinodeSession implements ChatSession {
     }
     await _remote.close();
     await _writes;
-    await _store.close();
-    await _quietly('Could not close the call log', _calls.close);
     unawaited(_outbox.close());
     unawaited(_deletions.close());
     unawaited(_storedChanges.close());
   }
 
   /// The seqs a history request answered for: `since <= seq < before`, cut
-  /// at the oldest message when the page was full.
+  /// at the oldest message when the page was full. Without [before] that is
+  /// up to [lastSeq], the chat's when it asked, if it had deletions: the
+  /// newest messages may be gone.
   static SeqRange? _covered(
     List<DataMessage> page, {
     required int? since,
     required int? before,
     required int limit,
+    required int lastSeq,
   }) {
     final low = page.length >= limit ? page.first.seq : (since ?? 1);
-    final high = before ?? (page.isEmpty ? null : page.last.seq + 1);
-    return high != null && high > low ? SeqRange(low, high) : null;
+    final high = before ?? max(page.lastOrNull?.seq ?? 0, lastSeq) + 1;
+    return high > low ? SeqRange(low, high) : null;
   }
 
   /// File and call log chores must not stop the rest: a failure is logged.

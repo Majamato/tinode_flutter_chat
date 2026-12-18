@@ -97,4 +97,95 @@ void main() {
       expect(session.calls, ['resume', 'suspend']);
     });
   });
+
+  group('work in the background', () {
+    late Completer<void> work;
+
+    void start() {
+      work = Completer();
+      unawaited(
+        policy().holdOpen(() => work.future).then((_) {}, onError: (_) {}),
+      );
+    }
+
+    test('leaves a suspended session alone', () {
+      run((async) {
+        policy().hidden();
+        async.elapse(backgroundGrace);
+        session
+          ..emitStatus(const Suspended())
+          ..calls.clear();
+        start();
+        work.complete();
+        async.elapse(backgroundGrace * 2);
+        expect(session.calls, isEmpty);
+      });
+    });
+
+    test('failing, the grace still ends', () {
+      run((async) {
+        policy().hidden();
+        session.calls.clear();
+        start();
+        async.elapse(backgroundGrace * 2);
+        work.completeError(StateError('no'));
+        async.flushMicrotasks();
+        expect(session.calls, ['suspend']);
+      });
+    });
+
+    test('in the grace it does not extend it', () {
+      run((async) {
+        policy().hidden();
+        async.elapse(backgroundGrace ~/ 2);
+        session.calls.clear();
+        start();
+        work.complete();
+        async.elapse(backgroundGrace ~/ 4);
+        expect(session.calls, isEmpty);
+        async.elapse(backgroundGrace ~/ 4);
+        expect(session.calls, ['suspend']);
+      });
+    });
+
+    test('the grace ending waits for it', () {
+      run((async) {
+        policy().hidden();
+        session.calls.clear();
+        start();
+        async.elapse(backgroundGrace * 2);
+        expect(session.calls, isEmpty);
+        work.complete();
+        async.flushMicrotasks();
+        expect(session.calls, ['suspend']);
+      });
+    });
+
+    test('the app shown or a call meanwhile keeps the session', () {
+      for (final takeOver in [
+        () => policy().shown(),
+        () => policy().keepOpen(inCall: true),
+      ]) {
+        run((async) {
+          policy().hidden();
+          start();
+          async.elapse(backgroundGrace);
+          takeOver();
+          work.complete();
+          async.elapse(backgroundGrace * 2);
+          expect(session.calls, isNot(contains('suspend')));
+        });
+      }
+    });
+
+    test('on screen it changes nothing', () {
+      run((async) {
+        session.calls.clear();
+        start();
+        work.complete();
+        async.elapse(backgroundGrace * 2);
+        expect(session.calls, isEmpty);
+      });
+    });
+  });
 }

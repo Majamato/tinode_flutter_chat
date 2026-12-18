@@ -5,6 +5,7 @@ import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.d
 import 'package:tinode_flutter_chat/src/chats/domain/chat_list_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
+import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
 import '../../support/fake_tinode_session.dart';
@@ -115,20 +116,72 @@ void main() {
 
   test('pres acs for an unknown chat reloads the list', () async {
     await loadList();
-    session.chats.add(chat(carol, name: 'Hikers', lastMessageAt: at(9)));
+    const hikers = 'grpHikers';
+    session.chats.add(chat(hikers, name: 'Hikers', lastMessageAt: at(9)));
 
     // Someone added the user to a group: no seq yet.
     session.emitPresence(
       const PresMessage(
         topic: 'me',
         event: PresenceEvent.access,
-        source: carol,
+        source: hikers,
       ),
     );
     await settle();
 
-    expect(container.read(chatSummaryProvider(carol))?.title, 'Hikers');
+    expect(container.read(chatSummaryProvider(hikers))?.title, 'Hikers');
+    expect(container.read(chatListControllerProvider).order.first, hikers);
+  });
+
+  test('a direct chat someone only opened shows with its first '
+      'message', () async {
+    await loadList();
+    session
+      ..chats.add(chat(carol, name: 'Carol'))
+      ..emitPresence(
+        const PresMessage(
+          topic: 'me',
+          event: PresenceEvent.access,
+          source: carol,
+        ),
+      );
+    await settle();
+    expect(container.read(chatSummaryProvider(carol))?.title, 'Carol');
+    expect(container.read(chatListControllerProvider).order, [friends, bob]);
+
+    session.emitPresence(
+      const PresMessage(
+        topic: 'me',
+        event: PresenceEvent.message,
+        source: carol,
+        seq: 1,
+      ),
+    );
+    await settle();
     expect(container.read(chatListControllerProvider).order.first, carol);
+  });
+
+  test('a direct chat whose first message waits for the link shows, also '
+      'from the cache', () async {
+    session.chats.add(chat(carol, name: 'Carol'));
+    await loadList();
+    session.emitStatus(
+      const Reconnecting(attempt: 1, retryIn: Duration(minutes: 1)),
+    );
+    final chats = container.read(activeSessionProvider)!;
+
+    final sent = await chats.send(carol, const PlainText('hi'));
+    await settle();
+    expect(container.read(chatListControllerProvider).order, contains(carol));
+
+    container.invalidate(chatListControllerProvider);
+    await loadList();
+    expect(container.read(chatListControllerProvider).order, contains(carol));
+
+    await chats.discard(sent.clientId);
+    await settle();
+    await settle();
+    expect(container.read(chatListControllerProvider).order, [friends, bob]);
   });
 
   test('pres acs for a known chat fetches it, e.g. muted elsewhere', () async {
@@ -324,7 +377,9 @@ void main() {
     await loadList();
     session
       ..calls.clear()
-      ..chats.add(chat(carol, name: 'Carol', lastMessageAt: at(9)));
+      ..chats.add(
+        chat(carol, name: 'Carol', lastSeq: 1, read: 1, lastMessageAt: at(9)),
+      );
     container.read(chatListControllerProvider.notifier).refresh();
     expect(container.read(chatListControllerProvider).status, LoadStatus.ready);
     await settle();

@@ -23,12 +23,16 @@ final class ChatSummary with ValueObject {
     this.lastSeen,
     this.presenceHidden = false,
     this.muted = false,
+    this.isFormer = false,
+    this.hasUnsent = false,
   });
 
   factory ChatSummary.fromSubscription(Subscription subscription) {
     final topic = subscription.topic!;
     final name = subscription.public?.name?.trim();
     final hidden = subscription.public?.hidesPresence ?? false;
+    final former = subscription.deleted != null;
+    final mode = former ? AccessMode.none : subscription.access?.mode;
     return ChatSummary(
       topic: topic,
       kind: TopicKind.of(topic),
@@ -37,12 +41,11 @@ final class ChatSummary with ValueObject {
       lastMessageAt: subscription.lastMessageAt,
       lastSeq: subscription.lastSeq,
       read: subscription.read,
-      canWrite: subscription.access?.mode.has(Permission.write) ?? true,
-      canDeleteForEveryone:
-          subscription.access?.mode.has(Permission.delete) ?? false,
-      isOwner: subscription.access?.mode.has(Permission.owner) ?? false,
-      canManageMembers:
-          subscription.access?.mode.has(Permission.approve) ?? false,
+      canWrite: mode?.has(Permission.write) ?? true,
+      canDeleteForEveryone: mode?.has(Permission.delete) ?? false,
+      isOwner: mode?.has(Permission.owner) ?? false,
+      canManageMembers: mode?.has(Permission.approve) ?? false,
+      isFormer: former,
       online: !hidden && subscription.online,
       lastSeen: hidden ? null : subscription.seen?.when,
       presenceHidden: hidden,
@@ -99,6 +102,20 @@ final class ChatSummary with ValueObject {
   /// presence (`P`), so the server sends no push for it.
   final bool muted;
 
+  /// A group the user is no longer in: they were removed, left on another
+  /// device, or it was deleted. The chat can be read as far as this device
+  /// has it, and nothing else.
+  final bool isFormer;
+
+  /// A message of the user's waits in the outbox, or failed. Kept only
+  /// while nothing was sent yet in a direct chat, for [isListed].
+  final bool hasUnsent;
+
+  /// Whether the chat list shows the chat. A direct chat nobody wrote in
+  /// doesn't show: the server makes one for both users as soon as one of
+  /// them opens it.
+  bool get isListed => kind != TopicKind.direct || lastSeq > 0 || hasUnsent;
+
   int get unread => lastSeq > read
       ? lastSeq -
             read -
@@ -120,6 +137,25 @@ final class ChatSummary with ValueObject {
 
   /// [seqs] are no unread messages; see [uncountedSeqs].
   ChatSummary withUncounted(Set<int> seqs) => _copy(uncountedSeqs: seqs);
+
+  /// The user is no longer in the group; see [isFormer].
+  ChatSummary asFormer() => ChatSummary(
+    topic: topic,
+    kind: kind,
+    title: title,
+    photo: photo,
+    lastMessageAt: lastMessageAt,
+    lastSeq: lastSeq,
+    read: read,
+    uncountedSeqs: uncountedSeqs,
+    canWrite: false,
+    muted: muted,
+    isFormer: true,
+  );
+
+  /// See [hasUnsent].
+  ChatSummary withUnsent({required bool unsent}) =>
+      unsent == hasUnsent ? this : _copy(hasUnsent: unsent);
 
   /// The user read up to [seq]. A read marker never moves back.
   ChatSummary withRead(int seq) => seq <= read ? this : _copy(read: seq);
@@ -147,6 +183,7 @@ final class ChatSummary with ValueObject {
     Set<int>? uncountedSeqs,
     bool? online,
     DateTime? lastSeen,
+    bool? hasUnsent,
   }) => ChatSummary(
     topic: topic,
     kind: kind,
@@ -164,6 +201,8 @@ final class ChatSummary with ValueObject {
     lastSeen: lastSeen ?? this.lastSeen,
     presenceHidden: presenceHidden,
     muted: muted,
+    isFormer: isFormer,
+    hasUnsent: hasUnsent ?? this.hasUnsent,
   );
 
   @override
@@ -184,5 +223,7 @@ final class ChatSummary with ValueObject {
     lastSeen,
     presenceHidden,
     muted,
+    isFormer,
+    hasUnsent,
   ];
 }

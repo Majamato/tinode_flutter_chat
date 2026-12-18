@@ -123,7 +123,7 @@ void main() {
     );
   });
 
-  test('a deleted group vanishes for its member', () async {
+  test('a deleted group stays for its member, read only', () async {
     final (owner, _, _) = await signUp('Owner');
     final (member, _, memberId) = await signUp('Member');
 
@@ -142,7 +142,15 @@ void main() {
       'the owner sees the group',
       () => owner.read(chatListControllerProvider).contains(group),
     );
+    final text = 'last words ${DateTime.now().microsecondsSinceEpoch}';
+    await session.attach(group);
+    await session.publish(group, PlainText(text));
+    await session.detach(group);
     member.listen(chatControllerProvider(group), (_, _) {});
+    await eventually(
+      'the member reads the group',
+      () => member.read(chatControllerProvider(group)).seqs.isNotEmpty,
+    );
 
     owner.listen(chatActionsControllerProvider(group), (_, _) {});
     expect(owner.read(chatExitProvider(group)), ChatExit.deleteGroup);
@@ -154,12 +162,25 @@ void main() {
     );
 
     await eventually(
-      'the group leaves the member list',
-      () => !member.read(chatListControllerProvider).contains(group),
+      'the member is told',
+      () => member.read(chatSummaryProvider(group))?.isFormer ?? false,
     );
+    expect(member.read(chatListControllerProvider).contains(group), isTrue);
+    final chat = member.read(chatControllerProvider(group));
+    expect(chat.failure, isNull);
+    expect(chat.bySeq.values.map((m) => m.content.text), contains(text));
+
+    member.listen(chatActionsControllerProvider(group), (_, _) {});
+    expect(member.read(chatExitProvider(group)), ChatExit.deleteFormerGroup);
     expect(
-      member.read(chatControllerProvider(group)).failure,
-      ChatFailure.gone,
+      await member
+          .read(chatActionsControllerProvider(group).notifier)
+          .exit(ChatExit.deleteFormerGroup),
+      isTrue,
+    );
+    await eventually(
+      'it leaves the member list',
+      () => !member.read(chatListControllerProvider).contains(group),
     );
   });
 }

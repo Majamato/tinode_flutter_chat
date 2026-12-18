@@ -55,6 +55,11 @@ class ChatExitTile extends ConsumerWidget {
       message: strings.leaveGroupConfirm,
       action: strings.leaveGroup,
     ),
+    ChatExit.deleteFormerGroup => (
+      title: strings.deleteChatConfirmTitle,
+      message: strings.deleteFormerGroupConfirm,
+      action: strings.deleteChat,
+    ),
   };
 
   static IconData _icon(TinodeChatIcons icons, ChatExit exit) =>

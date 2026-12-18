@@ -10,6 +10,7 @@ import 'package:tinode_flutter_chat/src/chats/domain/chat_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/client_id.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outgoing_message.dart';
+import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
@@ -212,6 +213,52 @@ void main() {
       session.calls,
       containsAllInOrder(['markRead $bob 4', 'markRead $bob 5', 'detach $bob']),
     );
+  });
+
+  group('while the app is hidden', () {
+    BackgroundPolicy policy() =>
+        container.read(backgroundPolicyProvider.notifier);
+
+    test('a message that arrives is read only once it is shown', () async {
+      openChat();
+      await settle();
+      policy().hidden();
+      session
+        ..calls.clear()
+        ..emitMessage(message(bob, 4))
+        ..emitMessage(message(bob, 5));
+      await settle();
+
+      expect(chatState().seqs.last, 5);
+      expect(container.read(chatSummaryProvider(bob))?.unread, 2);
+      expect(session.calls, isNot(contains(startsWith('markRead'))));
+
+      policy().shown();
+      await settle();
+      expect(container.read(chatSummaryProvider(bob))?.unread, 0);
+      expect(session.calls.where((c) => c.startsWith('markRead')), [
+        'markRead $bob 5',
+      ]);
+    });
+
+    test('nor is one fetched after a reconnect, or the chat closed '
+        'meanwhile', () async {
+      final open = openChat();
+      await settle();
+      policy().hidden();
+      session
+        ..calls.clear()
+        ..histories[bob]!.add(message(bob, 4))
+        ..emitStatus(const Connected());
+      await settle();
+      expect(chatState().seqs.last, 4);
+
+      open.close();
+      await settle();
+      policy().shown();
+      await settle();
+      expect(session.calls, isNot(contains(startsWith('markRead'))));
+    });
   });
 
   test('messages of other chats are ignored', () async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,7 @@ import 'package:tinode_flutter_chat/src/attachments/domain/tinode_attachment_lim
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/system_call_texts_of.dart';
+import 'package:tinode_flutter_chat/src/chats/application/read_chats.dart';
 import 'package:tinode_flutter_chat/src/chats/application/requested_chat_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_builder_scope.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
@@ -77,6 +80,7 @@ class TinodeChat extends StatefulWidget {
     this.credentials,
     this.onLoggedIn,
     this.onLoggedOut,
+    this.onChatRead,
     this.controller,
     this.pushToken,
     this.strings,
@@ -137,6 +141,7 @@ class TinodeChat extends StatefulWidget {
     this.credentials,
     this.onLoggedIn,
     this.onLoggedOut,
+    this.onChatRead,
     this.controller,
     this.pushToken,
     this.strings,
@@ -169,6 +174,11 @@ class TinodeChat extends StatefulWidget {
   /// forget the token you kept.
   final VoidCallback? onLoggedOut;
 
+  /// Called with the topic of a chat that has nothing new any more: the user
+  /// opened it, read it on another device, or it is gone. Take back its
+  /// notifications. A chat may come more than once.
+  final ValueChanged<String>? onChatRead;
+
   /// Lets the host act on the chat, e.g. log out from its own settings.
   final TinodeChatController? controller;
 
@@ -178,7 +188,8 @@ class TinodeChat extends StatefulWidget {
   /// removed from the server when the user logs out. Pushes reach the app,
   /// not this widget: read them with `TinodePush.tryParse`, and hand those
   /// that arrive in the background to `TinodeCalls.handlePush`, which rings
-  /// for calls.
+  /// for calls, and all of them to `TinodeMessages.handlePush`, which says
+  /// whether to notify.
   ///
   /// [config]'s `platform` tells the server how to push to it; when unset,
   /// it is this device's (Android, iOS or web).
@@ -361,6 +372,7 @@ class _TinodeChatState extends State<TinodeChat> {
   );
 
   late final AppLifecycleListener _lifecycle;
+  StreamSubscription<String>? _readChats;
   late final bool _tabBar = widget.tabBar;
 
   @override
@@ -394,6 +406,9 @@ class _TinodeChatState extends State<TinodeChat> {
           widget.onLoggedOut?.call();
         }
       });
+    if (widget.onChatRead case final onChatRead?) {
+      _readChats = _container.read(readChatsProvider).listen(onChatRead);
+    }
     widget.controller?._attach(
       logOut: () =>
           _container.read(sessionControllerProvider.notifier).logout(),
@@ -417,6 +432,7 @@ class _TinodeChatState extends State<TinodeChat> {
   void dispose() {
     widget.controller?._detach();
     _lifecycle.dispose();
+    unawaited(_readChats?.cancel());
     _container.dispose();
     super.dispose();
   }

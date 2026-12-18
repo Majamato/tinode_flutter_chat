@@ -31,6 +31,11 @@ abstract interface class ChatSession implements TinodeSession {
   /// fetches them and keeps them.
   Future<List<Subscription>> storedMembers(String topic);
 
+  /// Drops what this device has of [topic], a group the user is no longer
+  /// in (its `Subscription.deleted` is set). Until then it can be read, but
+  /// [attach] refuses it with a `FormerGroupException`. Needs no link.
+  Future<void> forgetChat(String topic);
+
   /// The newest cached messages of [topic], without asking the server.
   Future<HistoryPage> storedPage(String topic, {required int limit});
 
@@ -45,9 +50,25 @@ abstract interface class ChatSession implements TinodeSession {
   /// about is brought up to it. Completes once done.
   Future<void> applyPush(TinodePush push);
 
-  /// What the cache names for a notification of [push]. Never asks the
-  /// server.
+  /// [applyPush] while this session's link is down on purpose ([suspend]):
+  /// through a link of its own, opened with [connect] if the push needs one
+  /// and closed after. It attaches only the chat, never `me`, so the user
+  /// isn't shown online.
+  Future<void> applyPushApart(
+    TinodePush push,
+    Future<TinodeSession> Function() connect,
+  );
+
+  /// What the cache names for a notification of [push], and whether to show
+  /// one, whatever the server's `silent` says. Never asks the server.
   Future<TinodePushNames> storedPushNames(TinodePush push);
+
+  /// The chat list shows [topic]'s newest message: while it does, the chat
+  /// is caught up, now and after each sync of the list, so that
+  /// [storedLatestMessages] has it. Each call watches once more, and
+  /// [unwatchLatest] undoes one.
+  void watchLatest(String topic);
+  void unwatchLatest(String topic);
 
   /// The calls history shows: while it does, the direct chats the cache is
   /// behind on are caught up, so that their calls reach the call log. Each

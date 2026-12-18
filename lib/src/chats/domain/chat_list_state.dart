@@ -4,7 +4,8 @@ import 'package:tinode_flutter_chat/src/chats/domain/chat_summary.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
-/// The chat list: every chat by topic, and the topics newest first.
+/// The chat list: every chat by topic, and the topics it shows, newest
+/// first.
 ///
 /// Updates return `this` when nothing changed, and keep the same [order]
 /// instance while the order is the same, so widgets that select [order]
@@ -23,9 +24,11 @@ final class ChatListState {
 
   /// Why the load failed; set when [status] is [LoadStatus.failed].
   final ChatFailure? failure;
+
+  /// Every chat, also those the list doesn't show (`ChatSummary.isListed`).
   final Map<String, ChatSummary> byTopic;
 
-  /// Topics by last message, newest first.
+  /// The topics the list shows, by last message, newest first.
   final List<String> order;
 
   ChatListState loaded(Iterable<ChatSummary> chats) {
@@ -63,7 +66,7 @@ final class ChatListState {
       return this;
     }
     final chats = Map.of(byTopic)..[chat.topic] = chat;
-    final newOrder = shown != null && shown.lastMessageAt == chat.lastMessageAt
+    final newOrder = shown != null && _sameRow(shown, chat)
         ? order
         : _sorted(chats);
     return ChatListState._(
@@ -89,9 +92,7 @@ final class ChatListState {
       return this;
     }
     final chats = Map.of(byTopic)..[topic] = updated;
-    final newOrder = updated.lastMessageAt == chat.lastMessageAt
-        ? order
-        : _sorted(chats);
+    final newOrder = _sameRow(updated, chat) ? order : _sorted(chats);
 
     return ChatListState._(
       status,
@@ -103,8 +104,15 @@ final class ChatListState {
 
   static List<String> _sorted(Map<String, ChatSummary> byTopic) =>
       List.unmodifiable(
-        byTopic.values.sorted(_newestFirst).map((chat) => chat.topic),
+        byTopic.values
+            .where((chat) => chat.isListed)
+            .sorted(_newestFirst)
+            .map((chat) => chat.topic),
       );
+
+  /// Whether a chat that went from [a] to [b] keeps its place in [order].
+  static bool _sameRow(ChatSummary a, ChatSummary b) =>
+      a.isListed == b.isListed && a.lastMessageAt == b.lastMessageAt;
 
   static int _newestFirst(ChatSummary a, ChatSummary b) {
     final at = a.lastMessageAt;

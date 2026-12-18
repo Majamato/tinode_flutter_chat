@@ -508,12 +508,12 @@ class _ChatPageState extends State<ChatPage> {
   the old one, so the server's copy goes nowhere.
 - **The platform** (`TinodeConfig.platform`) is this device's, Android, iOS or web, unless you set
   one.
-- **Showing notifications** is the host's job, e.g. with `flutter_local_notifications` from the
-  background handler. `TinodePush.tryParse(message.data)` reads a push; skip `silent` ones, which
-  have nothing to show, after handing it to `TinodeCalls.handlePush` (call pushes are all
-  silent; see [Background calls](#background-calls-platform-setup)). A `ReadPush` means the user
-  read the chat on another device: its notifications can go. While the app is open, the chat
-  shows new messages and rings for calls itself.
+- **Showing notifications** is the host's job, e.g. with `flutter_local_notifications`.
+  `TinodePush.tryParse(message.data)` reads a push. Hand it to `TinodeCalls.handlePush` (in the
+  background handler; see [Background calls](#background-calls-platform-setup)), then to
+  `TinodeMessages.handlePush`, also for pushes that arrive with the app on screen: it fetches the
+  message, names the notification and says whether to show one (`notify`), e.g. not for the chat
+  the user has open. `TinodeChat.onChatRead` names a chat whose notifications can go.
 - **The server** sends pushes only with its push adapter set up (`push` in `tinode.conf`), for FCM
   with a service account of the same Firebase project as the app.
 - **Calls** ring from pushes through `TinodeCalls.handlePush`: see below.
@@ -534,7 +534,12 @@ Future<void> onBackgroundPush(RemoteMessage message) async {
   if (await TinodeCalls.handlePush(push, config: config, token: token)) {
     return; // a call: it rings, or stops ringing
   }
-  if (!push.silent) await showNotification(push);
+  final names = await TinodeMessages.handlePush(
+    push,
+    config: config,
+    token: token,
+  );
+  if (names?.notify ?? false) await showNotification(push, names);
 }
 
 // In main(): FirebaseMessaging.onBackgroundMessage(onBackgroundPush);

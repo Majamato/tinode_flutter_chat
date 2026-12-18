@@ -1,20 +1,38 @@
 ## Unreleased
 
-- **New:** `TinodeMessages.handlePush` fetches what a push announces while the app is in the
-  background or closed, as Tinode's own apps do: a new message is cached and marked received
-  while its chat is attached, so its sender sees two ticks and the chat shows it offline; a `read`
-  push keeps the read marker; a `sub` push fetches the new chat. Call it from the push service's
-  background handler after `TinodeCalls.handlePush`, with the saved token. While the app lives in
-  the process its own session does the work, woken if suspended; otherwise it logs in for the
-  fetch on a passive session that never sends the outbox, within 15 s. It returns
-  `TinodePushNames` (the chat's name, a group's sender) to name the notification;
-  `TinodeMessages.cachedNames` reads them from the device at once, without the server.
+- **New:** `TinodeMessages.handlePush` fetches what a push announces, as Tinode's own apps do: a
+  new message is cached and marked received while its chat is attached, so its sender sees two
+  ticks and the chat shows it offline; a `read` push keeps the read marker; a `sub` push fetches
+  the new chat. Call it from the push service's background handler after
+  `TinodeCalls.handlePush`, and for pushes that arrive on screen, with the saved token. An open
+  session of the app does the work; with that suspended, or the app closed, it logs in for the
+  fetch on a passive session that never sends the outbox, within 15 s, and never shows the user
+  online. It returns `TinodePushNames` (the chat's name, a group's sender) to name the
+  notification; `TinodeMessages.cachedNames` reads them from the device at once, without the
+  server.
+- **New:** `TinodePushNames.notify` says whether a push is worth a notification: not for the chat
+  the user has on screen, a message they read or sent, an edit, a call's later state, or a direct
+  chat someone only opened. So the host can notify with the app open too. `TinodeChat.onChatRead`
+  names a chat that has nothing new any more (opened here, read on another device, or gone), for
+  the host to take back its notifications. `TopicKind` is exported, to tell a group's push.
+- **Behaviour change:** a group the user is no longer in (removed, left on another device, or
+  deleted by its owner) stays in the list to be read, and says so in place of the composer, until
+  they delete it from the device. Leaving or deleting it here still removes it at once.
+  `TinodeChatStrings` has `formerGroup` and `deleteFormerGroupConfirm`.
+- **Fix:** a group the user was removed from meanwhile is never joined again by attaching it, when
+  the app reconnects, sends its outbox or catches up.
+- **Behaviour change:** a direct chat without messages, e.g. one the other user only opened, isn't
+  listed until it has one, sent or waiting in the outbox.
+- **Fix:** messages that arrive in an open chat while the app is hidden are marked read once it is
+  shown, not before.
+- **Fix:** a deletion for everyone in a chat that isn't open, or while offline, reaches the chat
+  list's preview and unread count.
 - **Behaviour change:** messages are fetched as in Tinode's own apps. A chat list sync fetches
   messages only for the direct chats with unread ones, so their badges leave out a call's later
-  states; groups and read chats wait. A `pres msg` for a chat that isn't open fetches that chat's
-  new messages a second later, whether or not its tile shows, and marks them received while
-  attached. While the calls tab or the call search shows, every direct chat behind is caught up,
-  so its calls reach the call log.
+  states, and for the chats whose rows are on screen, so a fresh login shows their previews. A
+  `pres msg` for a chat that isn't open fetches that chat's new messages a second later, whether or not
+  its tile shows, and marks them received while attached. While the calls tab or the call search
+  shows, every direct chat behind is caught up, so its calls reach the call log.
 - **Behaviour change:** received markers go only while their chat is attached, the only time the
   server keeps them. Read markers for live messages in an open chat go at most once a second,
   for the newest.

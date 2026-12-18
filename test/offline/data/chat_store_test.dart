@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_database.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/chat_merge.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/client_id.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/seq_ranges.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
@@ -175,11 +176,11 @@ void main() {
       await store.putMember(friends, member(carol));
       await store.putMember(bob, member(bob));
 
-      await store.mergeChats([Subscription(topic: friends, deleted: at(1))]);
-      expect(await store.members(friends), isEmpty);
+      await store.mergeChats([Subscription(topic: bob, deleted: at(1))]);
+      expect(await store.members(bob), isEmpty);
 
       await store.replaceChats([]);
-      expect(await store.members(bob), isEmpty);
+      expect(await store.members(friends), isEmpty);
     });
   });
 
@@ -194,11 +195,11 @@ void main() {
     test('a partial sync merges and drops removed chats', () async {
       await store.replaceChats([
         chat(bob, name: 'Bob', lastSeq: 3),
-        chat(friends),
+        chat('usrDave'),
       ]);
       await store.mergeChats([
         const Subscription(topic: bob, lastSeq: 5),
-        Subscription(topic: friends, deleted: at(1)),
+        Subscription(topic: 'usrDave', deleted: at(1)),
         chat(carol, name: 'Carol'),
       ]);
 
@@ -206,6 +207,41 @@ void main() {
       expect(chats.keys, unorderedEquals([bob, carol]));
       expect(chats[bob]!.lastSeq, 5);
       expect(chats[bob]!.public?.name, 'Bob');
+    });
+
+    test('a removed group stays, lost, until its access comes again', () async {
+      await store.replaceChats([chat(friends, name: 'Friends', lastSeq: 2)]);
+      await store.putMessages(friends, [message(friends, 2)]);
+      await store.mergeChats([
+        Subscription(topic: friends, deleted: at(5)),
+        // Never here, or deleted here.
+        Subscription(topic: 'grpHikers', deleted: at(6)),
+      ]);
+      await store.advanceChat(friends, read: 2);
+
+      final lost = (await store.chats()).single;
+      expect((lost.deleted, lost.read), (at(5), 2));
+      expect(lost.public?.name, 'Friends');
+      expect(await store.messagesInRanges(friends), hasLength(1));
+
+      await store.mergeChats([chat(friends, lastSeq: 3)]);
+      expect((await store.chat(friends))?.deleted, isNull);
+    });
+
+    test('a group lost live takes no time of its own', () async {
+      await store.replaceChats([
+        chat(friends, lastSeq: 2, lastMessageAt: at(3)),
+        chat('grpHikers'),
+      ]);
+      await store.loseChat(friends);
+      await store.loseChat('grpHikers');
+
+      expect((await store.chat(friends))?.deleted, at(3));
+      expect((await store.chat('grpHikers'))?.deleted, isNotNull);
+      expect(
+        chatListWatermark(await store.chats()),
+        at(3).subtract(const Duration(milliseconds: 1)),
+      );
     });
 
     test('advanceChat raises counters of known chats only', () async {
