@@ -43,7 +43,12 @@ dependencies:
   super_sliver_list: ^0.4.1
   tinode_dart_client:
     path: ../tinode_dart_client
-  v_video_compressor: ^2.2.3
+  # TODO: back to `^2.2.x` on pub.dev once the plugin keeps iOS exports
+  # running in the background. The fork's branch ios-background-export does.
+  v_video_compressor:
+    git:
+      url: https://github.com/Majamato/v_video_compressor.git
+      ref: 3d29355a3422d00e66034599edcb5f66821e3a48
   video_player: ^2.11.1
   web_socket: ^1.0.1
   webrtc_interface: ^1.5.1

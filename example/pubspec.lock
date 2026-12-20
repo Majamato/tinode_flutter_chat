@@ -1198,10 +1198,11 @@ packages:
   v_video_compressor:
     dependency: transitive
     description:
-      name: v_video_compressor
-      sha256: "9d3b4ac798ee5e14e489f48b5c4fa7d2e3786d1012030ffd1e120eddb40bf622"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "3d29355a3422d00e66034599edcb5f66821e3a48"
+      resolved-ref: "3d29355a3422d00e66034599edcb5f66821e3a48"
+      url: "https://github.com/Majamato/v_video_compressor.git"
+    source: git
     version: "2.2.3"
   vector_math:
     dependency: transitive
