@@ -22,17 +22,27 @@ final class TinodeChatFeatures with ValueObject {
   /// when signing up, reset their password where the server sends email,
   /// make voice and video calls, record voice messages, see who is online
   /// and when they were last seen, and calls use the phone's own call
-  /// screens.
+  /// screens. No shortest login or password is
+  /// checked.
   const TinodeChatFeatures({
     this.signUp = true,
     this.signUpEmail = true,
     this.passwordReset = PasswordResetMode.automatic,
+    this.minLoginLength,
+    this.minPasswordLength,
     this.voiceCalls = true,
     this.videoCalls = true,
     this.systemCalls = true,
     this.voiceMessages = true,
     this.presence = true,
-  });
+  }) : assert(
+         minLoginLength == null || minLoginLength > 0,
+         'minLoginLength must be positive.',
+       ),
+       assert(
+         minPasswordLength == null || minPasswordLength > 0,
+         'minPasswordLength must be positive.',
+       );
 
   /// Whether the login screen offers to create an account.
   final bool signUp;
@@ -43,6 +53,24 @@ final class TinodeChatFeatures with ValueObject {
 
   /// When the login screen offers to reset a forgotten password.
   final PasswordResetMode passwordReset;
+
+  /// The fewest characters a new login may have: signing up says so and
+  /// refuses a shorter one before sending it. Null, the default, says
+  /// nothing up front, and refuses only one shorter than any Tinode server
+  /// takes (2).
+  ///
+  /// Set it to the server's `min_login_length`, which Tinode doesn't tell
+  /// its clients. Signing in never checks it.
+  final int? minLoginLength;
+
+  /// The fewest characters a new password may have: signing up and changing
+  /// the password say so and refuse a shorter one before sending it. Null,
+  /// the default, leaves it to the server's refusal.
+  ///
+  /// Set it to the server's `min_password_length`, which Tinode doesn't
+  /// tell its clients. Signing in never checks it, since older passwords
+  /// may be shorter. Resetting a password doesn't check it yet.
+  final int? minPasswordLength;
 
   /// Whether users can place voice calls, and whether voice calls ring.
   /// When off, an incoming voice call is left to the user's other devices.
@@ -75,6 +103,11 @@ final class TinodeChatFeatures with ValueObject {
   bool allowsCall({required bool audioOnly}) =>
       audioOnly ? voiceCalls : videoCalls;
 
+  /// Whether [password] is long enough to be a new password. Counts
+  /// Unicode code points, as Tinode does.
+  bool allowsNewPassword(String password) =>
+      password.runes.length >= (minPasswordLength ?? 0);
+
   /// Whether to offer the password reset, given the credentials the
   /// server requires at sign-up, e.g. `email`.
   bool offersPasswordReset(List<String> requiredCredentials) =>
@@ -89,6 +122,8 @@ final class TinodeChatFeatures with ValueObject {
     signUp,
     signUpEmail,
     passwordReset,
+    minLoginLength,
+    minPasswordLength,
     voiceCalls,
     videoCalls,
     systemCalls,

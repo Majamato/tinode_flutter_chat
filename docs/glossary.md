@@ -288,9 +288,9 @@ credentials. The **call log** stays for the user's next login. *In code:*
 ## Account and profile
 
 **Sign up**
-Creating an account from the login screen's Sign up side with a name, a login and a password,
-then an email where the server requires one or the host lets users give one; it logs in as the new
-user. The login must be unique: the user signs in with it, and others find them by it. *In code:*
+Creating an account from the login screen's Sign up side with a name, a login and a password typed
+twice, then an email where the server requires one or the host lets users give one; it logs in as
+the new user. The login must be unique: the user signs in with it, and others find them by it. *In code:*
 `SessionController.signUp`, `SignUpController`, `SignUpForm`, `signUpAsksEmail`.
 *Avoid:* "register".
 
@@ -328,6 +328,18 @@ screen, online only. *In code:* `MyProfile`, `ProfileController`, `ProfileScreen
 **Change password**
 A new password, and optionally a new login, for the logged-in user; the session goes on.
 *In code:* `ChangePasswordController`, `ChangePasswordScreen`.
+
+**Login problem**
+Why the server would refuse a new login: its characters, or too few or too many of them (Unicode
+code points). Checked at sign-up only, never when signing in. The rules are Tinode's own except
+the fewest characters, which the host sets to the server's since Tinode doesn't tell its clients.
+*In code:* `LoginProblem`, `TinodeChatFeatures.minLoginLength`.
+
+**Minimum password length**
+The fewest characters (Unicode code points) a new password may have, at sign-up and on a password
+change; signing in never checks it, and a password reset doesn't yet. The host sets it to the
+server's, which Tinode doesn't tell its clients. *In code:* `TinodeChatFeatures.minPasswordLength`,
+`allowsNewPassword`.
 
 **Delete account**
 Deletes the user on the server, then ends the session like a log out. *In code:*

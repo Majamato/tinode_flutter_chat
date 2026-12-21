@@ -264,7 +264,18 @@ push either.
   live updates.
 
 Rules such as the shortest login or password, or how long codes last, are the server's
-(`tinode.conf`); the chat shows its refusals.
+(`tinode.conf`); the chat shows its refusals. Tinode doesn't tell its clients these rules, so give
+the chat the shortest login and password yourself:
+
+```dart
+features: const TinodeChatFeatures(
+  minLoginLength: 4, // the same as min_login_length in tinode.conf
+  minPasswordLength: 12, // the same as min_password_length in tinode.conf
+),
+```
+
+Signing up and changing the password then say so, and refuse a shorter one before sending it.
+Signing in never checks the lengths, and resetting a password doesn't yet.
 
 The chat has its own design, in a neutral slate blue by default. Brand it with a
 `TinodeChatPalette` and your fonts (bundled by your app), light and dark:

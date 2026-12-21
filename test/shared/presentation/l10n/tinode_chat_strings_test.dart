@@ -38,6 +38,21 @@ void main() {
     expect(custom.logOut, spanish.logOut);
   });
 
+  test('every language says how long a new password must be', () {
+    expect(english.minLengthHelper(12), 'At least 12 characters');
+    expect(english.minLengthHelper(1), 'At least 1 character');
+    expect(spanish.minLengthHelper(12), 'Al menos 12 caracteres');
+    expect(spanish.minLengthHelper(1), 'Al menos 1 carácter');
+    expect(french.minLengthHelper(12), 'Au moins 12 caractères');
+    expect(french.minLengthHelper(1), 'Au moins 1 caractère');
+  });
+
+  test('every language says how long a login may be', () {
+    expect(english.maxLengthError(32), 'At most 32 characters');
+    expect(spanish.maxLengthError(32), 'Como máximo 32 caracteres');
+    expect(french.maxLengthError(32), 'Au plus 32 caractères');
+  });
+
   group('Spanish', () {
     test('names people', () {
       expect(spanish.typingOne('Ana'), 'Ana está escribiendo…');

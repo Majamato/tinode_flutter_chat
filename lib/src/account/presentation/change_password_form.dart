@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/account/application/change_password_controller.dart';
+import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/session/presentation/password_field.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/failure_text.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/progress_button.dart';
 
 /// The new password, then the same again; the button sends it once both
-/// match. Closes its route with `true` once changed. Watches the change's
-/// progress.
+/// match and have the host's shortest length, if any. Closes its route
+/// with `true` once changed. Watches the change's progress.
 class ChangePasswordForm extends ConsumerStatefulWidget {
   const ChangePasswordForm({super.key});
 
@@ -31,7 +32,9 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
   }
 
   bool get _ready =>
-      _password.text.isNotEmpty && _password.text == _confirm.text;
+      _password.text.isNotEmpty &&
+      _password.text == _confirm.text &&
+      ref.read(tinodeChatFeaturesProvider).allowsNewPassword(_password.text);
 
   void _submit() {
     if (_ready) {
@@ -54,6 +57,7 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
       }
     });
     final strings = TinodeChatStrings.of(context);
+    final features = ref.watch(tinodeChatFeaturesProvider);
     final busy = ref.watch(
       changePasswordControllerProvider.select((s) => s.isLoading),
     );
@@ -64,6 +68,10 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
           PasswordField(
             controller: _password,
             label: strings.newPasswordField,
+            helperText: switch (features.minPasswordLength) {
+              final min? => strings.minLengthHelper(min),
+              null => null,
+            },
             autofillHints: const [AutofillHints.newPassword],
             textInputAction: TextInputAction.next,
           ),

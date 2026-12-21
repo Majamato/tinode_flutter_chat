@@ -14,6 +14,7 @@ const strings = TinodeChatStrings();
 final nameField = '${strings.displayNameField} *';
 final signUpLoginField = '${strings.signUpLoginField} *';
 final signUpPasswordField = '${strings.passwordField} *';
+final signUpConfirmField = '${strings.confirmPasswordField} *';
 
 void main() {
   late FakeTinodeSession session;
@@ -39,6 +40,7 @@ void main() {
       await tester.enterText(field(nameField), 'Carol');
       await tester.enterText(field(signUpLoginField), 'carol');
       await tester.enterText(field(signUpPasswordField), 'carol123');
+      await tester.enterText(field(signUpConfirmField), 'carol123');
       await tester.pump();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -59,6 +61,7 @@ void main() {
       expect(field(signUpLoginField), findsOneWidget);
       expect(find.text(strings.signUpLoginHelper), findsOneWidget);
       expect(field(signUpPasswordField), findsOneWidget);
+      expect(field(signUpConfirmField), findsOneWidget);
       expect(field(strings.emailOptionalField), findsOneWidget);
     });
 
@@ -74,11 +77,153 @@ void main() {
       await tester.enterText(field(nameField), 'Carol');
       await tester.enterText(field(signUpLoginField), 'carol');
       await tester.enterText(field(signUpPasswordField), 'carol123');
+      await tester.enterText(field(signUpConfirmField), 'carol123');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
       expect(session.calls, contains('createAccount carol Carol'));
       expect(find.text(strings.chatListTitle), findsOneWidget);
+    });
+
+    testWidgets('passwords that differ say so and send nothing', (
+      tester,
+    ) async {
+      await pumpTinodeChat(
+        tester,
+        session,
+        features: const TinodeChatFeatures(signUpEmail: false),
+      );
+      await openSignUp(tester);
+
+      final button = find.widgetWithText(FilledButton, strings.signUp);
+      await tester.enterText(field(nameField), 'Carol');
+      await tester.enterText(field(signUpLoginField), 'carol');
+      await tester.enterText(field(signUpPasswordField), 'carol123');
+      await tester.pump();
+      expect(find.text(strings.passwordsDontMatch), findsNothing);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+      await tester.enterText(field(signUpConfirmField), 'carol124');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.passwordsDontMatch), findsOneWidget);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(session.calls, isNot(contains(startsWith('createAccount'))));
+
+      await tester.enterText(field(signUpConfirmField), 'carol123');
+      await tester.pump();
+      expect(find.text(strings.passwordsDontMatch), findsNothing);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(session.accounts['carol'], 'carol123');
+    });
+
+    testWidgets('a login under the minimum says so in red and is not sent', (
+      tester,
+    ) async {
+      await pumpTinodeChat(
+        tester,
+        session,
+        features: const TinodeChatFeatures(
+          signUpEmail: false,
+          minLoginLength: 4,
+        ),
+      );
+      await openSignUp(tester);
+      final minimum = strings.minLengthHelper(4);
+      String? error() => tester
+          .widget<TextField>(field(signUpLoginField))
+          .decoration!
+          .errorText;
+      expect(
+        find.text('$minimum. ${strings.signUpLoginHelper}'),
+        findsOneWidget,
+      );
+
+      final button = find.widgetWithText(FilledButton, strings.signUp);
+      await tester.enterText(field(nameField), 'Ana');
+      await tester.enterText(field(signUpLoginField), 'ana ');
+      await tester.pumpAndSettle();
+      // Not while the user is still typing.
+      expect(error(), isNull);
+
+      await tester.enterText(field(signUpPasswordField), 'ana12345');
+      await tester.enterText(field(signUpConfirmField), 'ana12345');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(error(), minimum);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(session.calls, isNot(contains(startsWith('createAccount'))));
+
+      await tester.enterText(field(signUpLoginField), 'anna');
+      await tester.pumpAndSettle();
+      expect(error(), isNull);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(session.calls, contains('createAccount anna Ana'));
+    });
+
+    testWidgets('a login the server would refuse says why and is not sent', (
+      tester,
+    ) async {
+      await pumpTinodeChat(
+        tester,
+        session,
+        features: const TinodeChatFeatures(signUpEmail: false),
+      );
+      await openSignUp(tester);
+      final button = find.widgetWithText(FilledButton, strings.signUp);
+      await tester.enterText(field(nameField), 'Ana');
+      await tester.enterText(field(signUpLoginField), 'ana maria');
+      await tester.enterText(field(signUpPasswordField), 'ana12345');
+      await tester.enterText(field(signUpConfirmField), 'ana12345');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.loginCharacters), findsOneWidget);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+      await tester.enterText(field(signUpLoginField), 'a' * 33);
+      await tester.enterText(field(signUpConfirmField), 'ana12345');
+      await tester.pumpAndSettle();
+      expect(find.text(strings.maxLengthError(32)), findsOneWidget);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(session.calls, isNot(contains(startsWith('createAccount'))));
+
+      await tester.enterText(field(signUpLoginField), 'ana.maria');
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(session.calls, contains('createAccount ana.maria Ana'));
+    });
+
+    testWidgets('a password under the minimum is not sent', (tester) async {
+      await pumpTinodeChat(
+        tester,
+        session,
+        features: const TinodeChatFeatures(
+          signUpEmail: false,
+          minPasswordLength: 12,
+        ),
+      );
+      await openSignUp(tester);
+      expect(find.text(strings.minLengthHelper(12)), findsOneWidget);
+
+      final button = find.widgetWithText(FilledButton, strings.signUp);
+      await tester.enterText(field(nameField), 'Carol');
+      await tester.enterText(field(signUpLoginField), 'carol');
+      await tester.enterText(field(signUpPasswordField), '12345678901');
+      await tester.enterText(field(signUpConfirmField), '12345678901');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(session.calls, isNot(contains(startsWith('createAccount'))));
+
+      await tester.enterText(field(signUpPasswordField), '123456789012');
+      await tester.enterText(field(signUpConfirmField), '123456789012');
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(session.calls, contains('createAccount carol Carol'));
     });
 
     testWidgets('a taken login says so and stays', (tester) async {
@@ -88,6 +233,7 @@ void main() {
       await tester.enterText(field(nameField), 'Alice');
       await tester.enterText(field(signUpLoginField), 'alice');
       await tester.enterText(field(signUpPasswordField), 'pw');
+      await tester.enterText(field(signUpConfirmField), 'pw');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, strings.signUp));
       await tester.pumpAndSettle();
@@ -139,6 +285,7 @@ void main() {
       await tester.enterText(field(nameField), 'Carol');
       await tester.enterText(field(signUpLoginField), 'carol');
       await tester.enterText(field(signUpPasswordField), 'carol123');
+      await tester.enterText(field(signUpConfirmField), 'carol123');
       await tester.pump();
       final button = find.widgetWithText(FilledButton, strings.signUp);
       expect(tester.widget<FilledButton>(button).onPressed, isNull);
@@ -275,6 +422,21 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text(strings.passwordResetDone), findsOneWidget);
     expect(session.passwords['alice'], 'new-pw');
+  });
+
+  testWidgets('signing in takes a password under the minimum', (tester) async {
+    await pumpTinodeChat(
+      tester,
+      session,
+      features: const TinodeChatFeatures(minPasswordLength: 12),
+    );
+    expect(find.text(strings.minLengthHelper(12)), findsNothing);
+
+    await tester.enterText(field(strings.loginField), 'alice');
+    await tester.enterText(field(strings.passwordField), 'alice123');
+    await tester.tap(find.widgetWithText(FilledButton, strings.signIn));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.chatListTitle), findsOneWidget);
   });
 
   group('the login screen', () {

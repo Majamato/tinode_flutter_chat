@@ -34,7 +34,7 @@ lib/
     session/                      connecting and logging in
       data/                       TinodeSession interface + ClientTinodeSession
       domain/                     TinodeCredentials, TinodeChatFeatures, TinodeAuthMode (public),
-                                  PasswordResetState
+                                  PasswordResetState, LoginProblem
       application/                providers: session, credentials, login, sign-up, password reset
       presentation/               login screen, its plain default and the host's builder, sign-up
                                   and password reset forms, connecting and error views
@@ -275,6 +275,9 @@ failed     ── reconnect() ────────────► connecting
 - **Sign-up and password reset** run on the session that awaits login. `signUp()` creates the
   account and logs in as the new user, so `onLoggedIn` hands the host its token like any login.
   `PasswordResetController` emails a code and sets the new password with it; it doesn't log in.
+  Tinode doesn't tell its shortest login and password, so the sign-up and change password forms
+  check the host's (`TinodeChatFeatures.minLoginLength`, `allowsNewPassword`) before sending; the
+  reset doesn't yet.
   The login screen links to each only where it is offered (`signUpOffered`,
   `passwordResetOffered`): the host's `TinodeChatFeatures`, and for the reset by default the
   server requiring an email, the sign that it sends email.

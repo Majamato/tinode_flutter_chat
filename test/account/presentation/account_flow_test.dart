@@ -30,12 +30,14 @@ void main() {
   Future<void> openAccount(
     WidgetTester tester, {
     VoidCallback? onLoggedOut,
+    TinodeChatFeatures features = const TinodeChatFeatures(),
   }) async {
     await pumpTinodeChat(
       tester,
       session,
       credentials: TinodeCredentials.token(session.token),
       tabBar: true,
+      features: features,
       onLoggedOut: onLoggedOut,
     );
     await tester.tap(
@@ -50,8 +52,11 @@ void main() {
     expect(find.byType(AccountScreen), findsOneWidget);
   }
 
-  Future<void> openPasswordChange(WidgetTester tester) async {
-    await openAccount(tester);
+  Future<void> openPasswordChange(
+    WidgetTester tester, {
+    TinodeChatFeatures features = const TinodeChatFeatures(),
+  }) async {
+    await openAccount(tester, features: features);
     await tester.tap(find.text(strings.changePassword));
     await tester.pumpAndSettle();
     expect(find.byType(ChangePasswordScreen), findsOneWidget);
@@ -119,6 +124,34 @@ void main() {
     await tester.pump();
     expect(find.text(strings.passwordsDontMatch), findsNothing);
     expect(tester.widget<FilledButton>(changeButton()).onPressed, isNotNull);
+  });
+
+  testWidgets('a password under the minimum is not sent', (tester) async {
+    await openPasswordChange(
+      tester,
+      features: const TinodeChatFeatures(minPasswordLength: 12),
+    );
+    expect(find.text(strings.minLengthHelper(12)), findsOneWidget);
+
+    await tester.enterText(field(strings.newPasswordField), '12345678901');
+    await tester.enterText(
+      field(strings.confirmNewPasswordField),
+      '12345678901',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(changeButton()).onPressed, isNull);
+    expect(session.changedPassword, isNull);
+
+    await tester.enterText(field(strings.newPasswordField), '123456789012');
+    await tester.enterText(
+      field(strings.confirmNewPasswordField),
+      '123456789012',
+    );
+    await tester.pump();
+    await tester.tap(changeButton());
+    await tester.pumpAndSettle();
+    expect(session.changedPassword, '123456789012');
   });
 
   testWidgets('logging out shows the login screen and tells the host', (

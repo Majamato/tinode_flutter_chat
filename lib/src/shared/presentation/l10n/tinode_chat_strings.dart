@@ -204,6 +204,11 @@ class TinodeChatStrings {
     this.signUpLoginField = 'Username',
     this.signUpLoginHelper =
         'Unique. You sign in with it, and others find you by it.',
+    this.loginCharacters =
+        'Only letters, numbers, dots and underscores, starting and '
+        'ending with a letter or number.',
+    this.maxLengthError = _maxLengthError,
+    this.confirmPasswordField = 'Confirm password',
     this.signUp = 'Create account',
     this.forgotPassword = 'Forgot password?',
     this.resetPasswordTitle = 'Reset password',
@@ -212,6 +217,7 @@ class TinodeChatStrings {
     this.resetCodeSent = 'If an account has this email, a code is on its way.',
     this.resetCodeField = 'Code from the email',
     this.newPasswordField = 'New password',
+    this.minLengthHelper = _minLengthHelper,
     this.confirmNewPasswordField = 'Confirm new password',
     this.setPassword = 'Set password',
     this.passwordResetDone = 'Password changed. Sign in with the new one.',
@@ -480,6 +486,11 @@ class TinodeChatStrings {
     this.displayNameField = 'Tu nombre',
     this.signUpLoginField = 'Nombre de usuario',
     this.signUpLoginHelper = 'Único. Con él inicias sesión y te encuentran.',
+    this.loginCharacters =
+        'Solo letras, números, puntos y guiones bajos, y debe empezar '
+        'y terminar con una letra o un número.',
+    this.maxLengthError = _maxLengthErrorEs,
+    this.confirmPasswordField = 'Confirma la contraseña',
     this.signUp = 'Crear cuenta',
     this.forgotPassword = '¿Olvidaste tu contraseña?',
     this.resetPasswordTitle = 'Restablecer contraseña',
@@ -489,6 +500,7 @@ class TinodeChatStrings {
         'Si hay una cuenta con este correo, el código ya va de camino.',
     this.resetCodeField = 'Código del correo',
     this.newPasswordField = 'Nueva contraseña',
+    this.minLengthHelper = _minLengthHelperEs,
     this.confirmNewPasswordField = 'Confirma la nueva contraseña',
     this.setPassword = 'Guardar contraseña',
     this.passwordResetDone = 'Contraseña cambiada. Inicia sesión con la nueva.',
@@ -762,6 +774,11 @@ class TinodeChatStrings {
     this.signUpLoginField = "Nom d'utilisateur",
     this.signUpLoginHelper =
         'Unique. Il sert à vous connecter et à vous trouver.',
+    this.loginCharacters =
+        'Uniquement des lettres, chiffres, points et tirets bas, avec '
+        'une lettre ou un chiffre au début et à la fin.',
+    this.maxLengthError = _maxLengthErrorFr,
+    this.confirmPasswordField = 'Confirmez le mot de passe',
     this.signUp = 'Créer un compte',
     this.forgotPassword = 'Mot de passe oublié\u00A0?',
     this.resetPasswordTitle = 'Réinitialiser le mot de passe',
@@ -771,6 +788,7 @@ class TinodeChatStrings {
         'Si un compte utilise cet e-mail, un code est en route.',
     this.resetCodeField = 'Code reçu par e-mail',
     this.newPasswordField = 'Nouveau mot de passe',
+    this.minLengthHelper = _minLengthHelperFr,
     this.confirmNewPasswordField = 'Confirmez le nouveau mot de passe',
     this.setPassword = 'Enregistrer le mot de passe',
     this.passwordResetDone =
@@ -1448,8 +1466,19 @@ class TinodeChatStrings {
   /// Label of the login field on sign-up.
   final String signUpLoginField;
 
-  /// Under the login field on sign-up: the login must be unique.
+  /// Under the login field on sign-up: the login must be unique. Follows
+  /// [minLengthHelper] where the host sets a shortest login.
   final String signUpLoginHelper;
+
+  /// Under the login field on sign-up, for a login with characters the
+  /// server doesn't take.
+  final String loginCharacters;
+
+  /// Under the login field on sign-up, for a login that is too long.
+  final String Function(int maxLength) maxLengthError;
+
+  /// Label of the field that repeats the password on sign-up.
+  final String confirmPasswordField;
 
   /// Submits the sign-up form.
   final String signUp;
@@ -1474,6 +1503,10 @@ class TinodeChatStrings {
 
   /// Label of a new password field.
   final String newPasswordField;
+
+  /// Under the field of a new login or password, where the host sets the
+  /// fewest characters it may have (`minLoginLength`, `minPasswordLength`).
+  final String Function(int minLength) minLengthHelper;
 
   /// Label of the field that repeats the new password.
   final String confirmNewPasswordField;
@@ -1505,7 +1538,8 @@ class TinodeChatStrings {
   /// Shown once the password was changed.
   final String passwordChanged;
 
-  /// Under the repeated password when it differs from the new one.
+  /// Under the repeated password when it differs from the new one, on
+  /// sign-up and on a password change.
   final String passwordsDontMatch;
 
   /// Deletes the user's account.
@@ -1705,6 +1739,11 @@ String _typingMany(int count) => '$count people are typing…';
 
 String _selectedCount(int count) => '$count selected';
 
+String _minLengthHelper(int minLength) =>
+    minLength == 1 ? 'At least 1 character' : 'At least $minLength characters';
+
+String _maxLengthError(int maxLength) => 'At most $maxLength characters';
+
 String _membersCount(int count) => 'Members: $count';
 
 String _removePicked(String name) => 'Remove $name';
@@ -1739,6 +1778,11 @@ String _typingManyEs(int count) => '$count personas están escribiendo…';
 String _selectedCountEs(int count) =>
     count == 1 ? '1 seleccionado' : '$count seleccionados';
 
+String _minLengthHelperEs(int minLength) =>
+    minLength == 1 ? 'Al menos 1 carácter' : 'Al menos $minLength caracteres';
+
+String _maxLengthErrorEs(int maxLength) => 'Como máximo $maxLength caracteres';
+
 String _membersCountEs(int count) => 'Miembros: $count';
 
 String _removePickedEs(String name) => 'Quitar a $name';
@@ -1772,6 +1816,11 @@ String _typingManyFr(int count) => '$count personnes écrivent…';
 
 String _selectedCountFr(int count) =>
     count <= 1 ? '$count sélectionné' : '$count sélectionnés';
+
+String _minLengthHelperFr(int minLength) =>
+    minLength == 1 ? 'Au moins 1 caractère' : 'Au moins $minLength caractères';
+
+String _maxLengthErrorFr(int maxLength) => 'Au plus $maxLength caractères';
 
 String _membersCountFr(int count) => 'Membres\u00A0: $count';
 

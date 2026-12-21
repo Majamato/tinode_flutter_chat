@@ -1,5 +1,21 @@
 ## Unreleased
 
+- **New:** `TinodeChatFeatures.minLoginLength` (unset by default): the sign-up form tells the user
+  the fewest characters a login may have, and refuses a shorter one before sending anything. Set
+  it to the server's `min_login_length`. A login or password that is too short turns its hint red
+  once the user leaves the field. Signing in never checks it.
+- **Behaviour change:** the sign-up form refuses a login Tinode never takes, and says why under
+  the field, instead of sending it: characters other than letters, numbers, dots and underscores,
+  a dot or underscore at either end, or more than 32 characters. `TinodeChatStrings` has
+  `loginCharacters` and `maxLengthError(maxLength)`.
+- **Behaviour change:** the sign-up form asks for the password twice, since a typo in it would
+  lock the user out of the new account. It says when the two differ and sends nothing until they
+  match. `TinodeChatStrings` has `confirmPasswordField`.
+- **New:** `TinodeChatFeatures.minPasswordLength` (unset by default): signing up and changing
+  the password tell the user the fewest characters a new password may have, and refuse a shorter
+  one before sending anything. Set it to the server's `min_password_length`, which Tinode doesn't
+  tell its clients. Signing in never checks it, and resetting a password doesn't yet.
+  `TinodeChatStrings` has `minLengthHelper(minLength)`.
 - **New:** `TinodeMessages.handlePush` fetches what a push announces, as Tinode's own apps do: a
   new message is cached and marked received while its chat is attached, so its sender sees two
   ticks and the chat shows it offline; a `read` push keeps the read marker; a `sub` push fetches
