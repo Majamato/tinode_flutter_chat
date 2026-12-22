@@ -137,7 +137,12 @@ void main() {
       await settle();
       expect(call()!.stage, CallStage.connected);
       expect(call()!.remoteStream, media.last.remote);
-      expect(call()!.speakerOn, isTrue, reason: 'video plays aloud');
+      expect(
+        media.last.log,
+        contains('speaker unless headphones'),
+        reason: 'video plays aloud, but never over headphones',
+      );
+      expect(media.last.log, isNot(contains('speaker on')));
 
       controller().hangUp();
       await settle();
@@ -385,6 +390,32 @@ void main() {
       });
     });
 
+    test('a voice call leaves the loudspeaker off, on the phone too', () async {
+      await controller().start(bob, audioOnly: true);
+
+      // The phone may start on the loudspeaker, or keep the last call's.
+      expect(media.last.log, ['open audio', 'speaker off']);
+      expect(call()!.speakerOn, isFalse);
+
+      await controller().toggleSpeaker();
+      media.last.emitLink(CallLinkState.connected);
+      await settle();
+      expect(media.last.log.last, 'speaker on', reason: 'connecting keeps it');
+      expect(call()!.speakerOn, isTrue);
+    });
+
+    test('the speaker chosen while the microphone opens is kept', () async {
+      final hold = media.holdOpen = Completer<void>();
+      final started = controller().start(bob, audioOnly: true);
+      await settle();
+      await controller().toggleSpeaker();
+      hold.complete();
+      await started;
+
+      expect(media.last.log.last, 'speaker on');
+      expect(call()!.speakerOn, isTrue);
+    });
+
     test('the controls reach the media', () async {
       await controller().start(bob, audioOnly: false);
 
@@ -469,6 +500,14 @@ void main() {
 
       expect(call(), isNull);
       expect(session.attachCount(bob), 0);
+    });
+
+    test('accepting a voice call leaves the loudspeaker off', () async {
+      session.emitMessage(invite(4, audioOnly: true));
+      await settle();
+      await controller().accept();
+
+      expect(media.last.log, ['open audio', 'speaker off']);
     });
 
     test('accepting opens the media and answers the offer', () async {
@@ -871,7 +910,7 @@ void main() {
           'call usrBob 4 accept',
         ]),
       );
-      expect(media.last.log, ['open audio']);
+      expect(media.last.log, ['open audio', 'speaker off']);
       expect(call()!.acceptedHere, isTrue);
     });
 

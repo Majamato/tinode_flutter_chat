@@ -155,6 +155,7 @@ class CallController extends _$CallController {
         return;
       }
       _update((c) => c.copyWith(localStream: local));
+      _applySpeaker(audioOnly: audioOnly);
       if (!await resources.attach(topic)) {
         return;
       }
@@ -233,6 +234,7 @@ class CallController extends _$CallController {
         return;
       }
       _update((c) => c.copyWith(localStream: local));
+      _applySpeaker(audioOnly: audioOnly);
       // Only an attached session may exchange the WebRTC setup.
       if (!await resources.attached || resources.isReleased) {
         return;
@@ -722,7 +724,7 @@ class CallController extends _$CallController {
           _report((s) => s.connected(topic, seq));
         }
         if (state case ActiveCall(audioOnly: false)) {
-          unawaited(_setSpeaker(on: true));
+          _playVideoAloud();
         }
       case CallLinkState.failed when state?.stage != CallStage.connected:
         // Not final yet: the peer's network paths arrive one by one, and a
@@ -752,6 +754,18 @@ class CallController extends _$CallController {
       case CallLinkState.connecting || CallLinkState.disconnected:
     }
   }
+
+  /// Makes a voice call play where its speaker button says. Left alone, the
+  /// device may start on the loudspeaker, or keep what the last call used.
+  void _applySpeaker({required bool audioOnly}) {
+    if (audioOnly) {
+      unawaited(_setSpeaker(on: state?.speakerOn ?? false));
+    }
+  }
+
+  /// A failure leaves the sound where it is: the call itself goes on.
+  void _playVideoAloud() =>
+      _resources?.media?.useSpeakerUnlessHeadphones().ignore();
 
   Future<void> _setSpeaker({required bool on}) async {
     final resources = _resources;

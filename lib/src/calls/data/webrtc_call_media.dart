@@ -128,6 +128,11 @@ final class WebRtcCallMedia implements CallMedia {
   Future<void> setSpeakerOn({required bool on}) =>
       webrtc.Helper.setSpeakerphoneOn(on);
 
+  /// The plugin's name only says Bluetooth, but wired headphones count too.
+  @override
+  Future<void> useSpeakerUnlessHeadphones() =>
+      webrtc.Helper.setSpeakerphoneOnButPreferBluetooth();
+
   @override
   Future<void> close() async {
     _closed = true;

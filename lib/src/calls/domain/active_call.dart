@@ -64,6 +64,9 @@ final class ActiveCall with ValueObject {
   /// The cameras are being swapped; [frontCamera] follows once the media
   /// says which one is in use.
   final bool switchingCamera;
+
+  /// The user turned the loudspeaker on. A video call plays on it by itself,
+  /// unless headphones are connected, without setting this.
   final bool speakerOn;
 
   /// The link between the devices dropped during the call and may come

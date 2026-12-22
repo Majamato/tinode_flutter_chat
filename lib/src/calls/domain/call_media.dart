@@ -60,8 +60,14 @@ abstract interface class CallMedia {
   /// completes.
   Future<bool> switchCamera();
 
-  /// Plays the call on the loudspeaker instead of the earpiece.
+  /// Plays the call on the loudspeaker, even with headphones connected; or,
+  /// off, on the headphones if there are any, else on the earpiece. Until
+  /// this or [useSpeakerUnlessHeadphones] is called, the device decides.
   Future<void> setSpeakerOn({required bool on});
+
+  /// Plays the call on the headphones if there are any, else on the
+  /// loudspeaker.
+  Future<void> useSpeakerUnlessHeadphones();
 
   /// Ends the link and releases the microphone and camera.
   Future<void> close();

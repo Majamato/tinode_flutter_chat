@@ -632,10 +632,10 @@ during a call doesn't end the call.
    waits for it. After `hostIceServersTimeout` (3 s) the server's go alone.
 4. The call ends on a hang-up (ours or the server's `info`), on the server's update saying it's
    over, on a failed WebRTC link (one that never connected gets `callFailedLinkGrace`, 10 s, for
-   more of the peer's paths: a TURN server refuses its private addresses at once), when the connection drops (the server ends it anyway), or when
-   nothing connects within the server's `callTimeout` plus `callSetupMargin`, counted from the
-   ringing and again from the accept. The ended call
-   shows for `callEndedLinger` (2 s), then the state goes back to null.
+   more of the peer's paths: a TURN server refuses its private addresses at once), when the
+   connection drops (the server ends it anyway), or when nothing connects within the server's
+   `callTimeout` plus `callSetupMargin`, counted from the ringing and again from the accept. The
+   ended call shows for `callEndedLinger` (2 s), then the state goes back to null.
 5. When another device of the user accepts (`info` on `me`, or the `accepted` update), the ringing
    stops. A call to the user while in another call is declined at once.
 6. `CallMedia` (domain interface, `WebRtcCallMedia` in data) owns the peer connection and the
@@ -667,6 +667,10 @@ during a call doesn't end the call.
     `HangUpCredentials`, and `registerBackgroundHangUp` registers `hangUpDeclined`, which the
     plugin runs in a background isolate on a decline while the app is closed (Android): log in
     with the token, send `hang-up` (the callee needs no attach for it), close.
+11. The app always says where a call plays, since the device's own choice differs (Android starts
+    on the loudspeaker) and outlives the call. A voice call follows its speaker button from the
+    moment the microphone opens: off means headphones, else the earpiece. A video call uses
+    headphones, else the loudspeaker, once it connects.
 
 **Push fetch** (`TinodeMessages.handlePush`, `handleMessagePush`), in the host's background
 handler, after `TinodeCalls.handlePush`, and for the pushes that arrive on screen, as Tinode's own

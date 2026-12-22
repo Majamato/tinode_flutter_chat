@@ -117,6 +117,10 @@ final class FakeCallMedia implements CallMedia {
       log.add('speaker ${on ? 'on' : 'off'}');
 
   @override
+  Future<void> useSpeakerUnlessHeadphones() async =>
+      log.add('speaker unless headphones');
+
+  @override
   Future<void> close() async {
     log.add('close');
     isClosed = true;
@@ -130,10 +134,15 @@ final class FakeCallMediaFactory {
   /// What the next media's `open` throws, if anything.
   CallMediaException? failOpen;
 
+  /// What the next media's `open` waits for, if anything.
+  Completer<void>? holdOpen;
+
   FakeCallMedia get last => created.last;
 
   CallMedia call(Future<List<IceServer>> iceServers) {
-    final media = FakeCallMedia(iceServers)..failOpen = failOpen;
+    final media = FakeCallMedia(iceServers)
+      ..failOpen = failOpen
+      ..holdOpen = holdOpen;
     created.add(media);
     return media;
   }
