@@ -9,6 +9,7 @@ library;
 export 'package:tinode_dart_client/tinode_dart_client.dart'
     show
         DevicePlatform,
+        IceServer,
         LoginResult,
         MessagePush,
         ReadPush,

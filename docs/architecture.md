@@ -626,9 +626,14 @@ during a call doesn't end the call.
    attach becomes the call's. Ringing sends `ringing`; Accept opens the media, sends `accept`, and
    answers the caller's offer.
 3. Each side holds the peer's ICE candidates back until the peer's description is set.
+   The link's **ICE servers** are the server's plus the host's (`TinodeChat.iceServers`,
+   `callIceServers`), asked for when the media opens: once connected, and only for a call placed or
+   accepted here. `CallMedia` gets them as a future that never fails, and only creating the link
+   waits for it. After `hostIceServersTimeout` (3 s) the server's go alone.
 4. The call ends on a hang-up (ours or the server's `info`), on the server's update saying it's
    over, on a failed WebRTC link, when the connection drops (the server ends it anyway), or when
-   nothing connects within the server's `callTimeout` plus `callSetupMargin`. The ended call
+   nothing connects within the server's `callTimeout` plus `callSetupMargin`, counted from the
+   ringing and again from the accept. The ended call
    shows for `callEndedLinger` (2 s), then the state goes back to null.
 5. When another device of the user accepts (`info` on `me`, or the `accepted` update), the ringing
    stops. A call to the user while in another call is declined at once.
@@ -838,6 +843,6 @@ Only what `lib/tinode_flutter_chat.dart` exports is public: `TinodeChat`, `Tinod
 `TinodeCacheLimits`, `TinodeChatTheme`, `TinodeChatPalette`, `TinodeAppearance`
 (`TinodeAppearancePalette`), `TinodeChatStrings`, `TinodeChatIcons`,
 `TinodeBubble` (`TinodeBubbleKind`, `TinodeBubbleStatus`), `TinodeBubbleBuilder`, and the
-client's `TinodeConfig`, `LoginResult`, `DevicePlatform` and `TinodePush` (`MessagePush`,
+client's `TinodeConfig`, `LoginResult`, `DevicePlatform`, `IceServer` and `TinodePush` (`MessagePush`,
 `SubscriptionPush`, `ReadPush`) and `TopicKind`. Everything else may change freely. Every exported symbol
 carries dartdoc. Adding an export is an API decision: keep the list short.

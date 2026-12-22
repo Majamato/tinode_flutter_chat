@@ -53,6 +53,7 @@ ProviderContainer createTestContainer({
   AttachmentPicker? attachmentPicker,
   MediaCompressor? mediaCompressor,
   TinodeCredentials? credentials,
+  HostIceServers? iceServers,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
   VoiceRecorderFactory? voiceRecorder,
@@ -77,6 +78,7 @@ ProviderContainer createTestContainer({
     mediaCompressor: mediaCompressor ?? FakeMediaCompressor(),
     gallerySaver: (_, {required isVideo}) async {},
     network: FakeNetworkMonitor(),
+    iceServers: iceServers,
     callMedia: callMedia ?? FakeCallMedia.new,
     systemCalls: systemCalls ?? FakeSystemCalls(),
     voiceRecorder: voiceRecorder ?? FakeVoiceRecorder.new,
@@ -94,6 +96,7 @@ Future<void> settle() => Future<void>.delayed(Duration.zero);
 /// A container whose session is already logged in to [session].
 Future<ProviderContainer> loggedInContainer(
   FakeTinodeSession session, {
+  HostIceServers? iceServers,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
   MemoryFileStoreOpener? fileStoreOpener,
@@ -109,6 +112,7 @@ Future<ProviderContainer> loggedInContainer(
   final container = createTestContainer(
     connector: connectTo(session),
     credentials: TinodeCredentials.token(session.token),
+    iceServers: iceServers,
     callMedia: callMedia,
     systemCalls: systemCalls,
     fileStoreOpener: fileStoreOpener,

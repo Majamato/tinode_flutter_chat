@@ -70,7 +70,8 @@ A drop-in Flutter chat UI for the [Tinode](https://github.com/tinode/chat) chat 
   `TinodeChatFeatures(voiceMessages: false)`.
 - 1:1 voice and video calls with `flutter_webrtc`: call buttons in direct chats, a ringing screen
   over any route, mute, camera on/off, front/back camera and speaker. Calls show in the chat with
-  how they went. They need a server with ICE (STUN/TURN) servers.
+  how they went. They need a server with ICE (STUN/TURN) servers. To add your own for each call,
+  e.g. a TURN server with credentials made for the user, pass `iceServers`.
 - Calls use the phone's own call screens, CallKit on iOS and a self-managed Telecom connection
   on Android: they ring over the lock screen, can be answered and hung up from there, and keep
   the microphone and camera with the app in the background. With `TinodeCalls.handlePush` in your

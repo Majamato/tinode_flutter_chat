@@ -595,6 +595,11 @@ How a call reaches a chat this session isn't attached to: `pres msg` on `me` mak
 controller attach that chat and read the new message; if it starts a call nobody answered yet, it
 rings and keeps the chat attached. *In code:* `CallController`, `CallInvite.findIn`.
 
+**Host's ICE servers**
+ICE servers the host gives for one call, besides the Tinode server's: usually a TURN server with
+credentials made for the user. *In code:* `TinodeChat.iceServers`, `HostIceServers`,
+`callIceServers`.
+
 **Call layer**
 The ringing screen or the call screen, drawn over every chat route. It isn't a route, so it closes
 the keyboard itself when it appears. *In code:* `CallLayer`, `IncomingCallView`, `CallView`.

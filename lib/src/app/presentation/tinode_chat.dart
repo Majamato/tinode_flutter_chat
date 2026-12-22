@@ -83,6 +83,7 @@ class TinodeChat extends StatefulWidget {
     this.onChatRead,
     this.controller,
     this.pushToken,
+    this.iceServers,
     this.strings,
     this.icons = const TinodeChatIcons(),
     this.features = const TinodeChatFeatures(),
@@ -144,6 +145,7 @@ class TinodeChat extends StatefulWidget {
     this.onChatRead,
     this.controller,
     this.pushToken,
+    this.iceServers,
     this.strings,
     this.icons = const TinodeChatIcons(),
     this.features = const TinodeChatFeatures(),
@@ -194,6 +196,16 @@ class TinodeChat extends StatefulWidget {
   /// [config]'s `platform` tells the server how to push to it; when unset,
   /// it is this device's (Android, iOS or web).
   final String? pushToken;
+
+  /// Gives ICE servers of the host's own for a call, e.g. a TURN server with
+  /// credentials made for the user; null when the Tinode server's list is
+  /// enough. They are added to that list, which still decides whether there
+  /// are calls at all: it needs at least one server, and a STUN one will do.
+  ///
+  /// Called once for each call the user places or accepts, never while one
+  /// only rings. If it fails or takes more than 3 seconds, the call goes on
+  /// with the server's list. Read once.
+  final Future<List<IceServer>> Function()? iceServers;
 
   /// The texts the chat shows; null for the built-in ones of the app's
   /// locale (English, Spanish or French), see
@@ -357,6 +369,7 @@ class _TinodeChatState extends State<TinodeChat> {
     mediaCompressor: widget.mediaCompressor,
     gallerySaver: widget.gallerySaver,
     network: widget.network,
+    iceServers: widget.iceServers,
     callMedia: widget.callMedia,
     systemCalls: widget.systemCalls,
     systemCallTexts: systemCallTextsOf(

@@ -20,9 +20,11 @@ final class FakeMediaStream implements MediaStream {
 /// what WebRTC would report with [emitCandidate], [emitRemote] and
 /// [emitLink].
 final class FakeCallMedia implements CallMedia {
-  FakeCallMedia([this.iceServers = const []]);
+  FakeCallMedia([Future<List<IceServer>>? iceServers])
+    : iceServers = iceServers ?? Future.value(const []);
 
-  final List<IceServer> iceServers;
+  /// Like the real media, creating the link waits for them.
+  final Future<List<IceServer>> iceServers;
 
   /// Every call, e.g. `open video`, `offer` or `candidate c1`.
   final log = <String>[];
@@ -69,12 +71,14 @@ final class FakeCallMedia implements CallMedia {
 
   @override
   Future<CallDescription> createOffer() async {
+    await iceServers;
     log.add('offer');
     return const CallDescription(type: 'offer', sdp: 'local offer');
   }
 
   @override
   Future<CallDescription> answer(CallDescription offer) async {
+    await iceServers;
     log.add('answer ${offer.sdp}');
     return const CallDescription(type: 'answer', sdp: 'local answer');
   }
@@ -128,7 +132,7 @@ final class FakeCallMediaFactory {
 
   FakeCallMedia get last => created.last;
 
-  CallMedia call(List<IceServer> iceServers) {
+  CallMedia call(Future<List<IceServer>> iceServers) {
     final media = FakeCallMedia(iceServers)..failOpen = failOpen;
     created.add(media);
     return media;

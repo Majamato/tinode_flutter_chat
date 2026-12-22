@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
+import 'package:tinode_flutter_chat/src/calls/application/call_ice_servers.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_inputs.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_resources.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
@@ -59,6 +60,7 @@ class CallController extends _$CallController {
   late TinodeSession _session;
   late String _me;
   late CallMediaFactory _mediaFactory;
+  late HostIceServers? _hostIceServers;
   late SystemCalls _systemCalls;
   late TinodeChatFeatures _features;
   late BuildLifetime _lifetime;
@@ -80,6 +82,7 @@ class CallController extends _$CallController {
     final session = ref.watch(activeSessionProvider);
     final me = ref.watch(currentUserIdProvider);
     _mediaFactory = ref.watch(callMediaFactoryProvider);
+    _hostIceServers = ref.watch(hostIceServersProvider);
     _systemCalls = ref.watch(systemCallsProvider);
     _features = ref.watch(tinodeChatFeaturesProvider);
     listenSelf((_, call) {
@@ -194,6 +197,7 @@ class CallController extends _$CallController {
     }
 
     _update((c) => c.copyWith(stage: CallStage.connecting, acceptedHere: true));
+    _startSetupTimer(resources);
     if (inApp) {
       _report(
         (s) => s.acceptedInApp(
@@ -415,6 +419,7 @@ class CallController extends _$CallController {
         _update((c) => c.copyWith(stage: CallStage.ringing));
       case CallEvent.accept when outgoing && call.stage != CallStage.connecting:
         _update((c) => c.copyWith(stage: CallStage.connecting));
+        _startSetupTimer(resources);
         await _offer(resources, call.topic, seq);
       case CallEvent.offer when !outgoing && call.acceptedHere:
         if (info.description case final offer?) {
@@ -805,8 +810,13 @@ class CallController extends _$CallController {
     return _resources = CallResources(_session);
   }
 
+  /// The session is connected by now, so the server's ICE servers are known.
+  /// The host's are asked for here, while the microphone opens: not when the
+  /// call rings, or any caller could make this device ask for them.
   CallMedia _openMedia(CallResources resources) {
-    final media = _mediaFactory(_session.serverInfo.iceServers);
+    final media = _mediaFactory(
+      callIceServers(_session.serverInfo.iceServers, _hostIceServers),
+    );
     resources.useMedia(
       media,
       onCandidate: _onLocalCandidate,
@@ -819,7 +829,8 @@ class CallController extends _$CallController {
 
   /// Gives up a call that does not connect in time. The server ends an
   /// unanswered call by itself; this covers a lost hang-up or a link that
-  /// never comes up.
+  /// never comes up. Accepting starts it over, so a call accepted at the last
+  /// moment has as long to connect as any other.
   void _startSetupTimer(CallResources resources) {
     resources.startSetupTimer(
       _callTimeout + callSetupMargin,

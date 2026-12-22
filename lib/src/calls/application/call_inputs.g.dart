@@ -62,6 +62,56 @@ final class CallMediaFactoryProvider
 
 String _$callMediaFactoryHash() => r'9f3f6a1c2db8e474dad2d777011ef8648da0b8b7';
 
+/// Gives the host's own ICE servers for each call; null when it has none.
+/// `createTinodeContainer` overrides it with the host's.
+
+@ProviderFor(hostIceServers)
+final hostIceServersProvider = HostIceServersProvider._();
+
+/// Gives the host's own ICE servers for each call; null when it has none.
+/// `createTinodeContainer` overrides it with the host's.
+
+final class HostIceServersProvider
+    extends
+        $FunctionalProvider<HostIceServers?, HostIceServers?, HostIceServers?>
+    with $Provider<HostIceServers?> {
+  /// Gives the host's own ICE servers for each call; null when it has none.
+  /// `createTinodeContainer` overrides it with the host's.
+  HostIceServersProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'hostIceServersProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$hostIceServersHash();
+
+  @$internal
+  @override
+  $ProviderElement<HostIceServers?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  HostIceServers? create(Ref ref) {
+    return hostIceServers(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(HostIceServers? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<HostIceServers?>(value),
+    );
+  }
+}
+
+String _$hostIceServersHash() => r'38ba6f404b7580636430c69b0182344b9ef0ea84';
+
 /// The texts of the system's call screens; `createTinodeContainer`
 /// overrides it with the host's.
 

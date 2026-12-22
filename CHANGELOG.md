@@ -1,5 +1,12 @@
 ## Unreleased
 
+- **New:** `TinodeChat.iceServers`: the host's own ICE servers for each call, e.g. a TURN server
+  with credentials made for the signed-in user, added to the server's list. Asked for when a call is
+  placed or accepted, never while it only rings. If it fails or takes more than 3 seconds, the call
+  goes on with the server's list. `IceServer` is exported.
+- **Fix:** accepting a call restarts the time it has to connect. One accepted at the last moment had
+  only a few seconds, and could end as failed.
+- **Fix:** hanging up while the microphone or the link was still opening could leave it open.
 - **New:** `TinodeChatFeatures.minLoginLength` (unset by default): the sign-up form tells the user
   the fewest characters a login may have, and refuses a shorter one before sending anything. Set
   it to the server's `min_login_length`. A login or password that is too short turns its hint red

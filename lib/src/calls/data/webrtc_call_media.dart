@@ -24,12 +24,15 @@ Map<String, Object?> iceConfiguration(List<IceServer> servers) => {
 final class WebRtcCallMedia implements CallMedia {
   WebRtcCallMedia(this._iceServers);
 
-  final List<IceServer> _iceServers;
+  final Future<List<IceServer>> _iceServers;
   final _candidates = StreamController<IceCandidate>.broadcast();
   final _remoteStreams = StreamController<MediaStream>.broadcast();
   final _linkStates = StreamController<CallLinkState>.broadcast();
   MediaStream? _local;
   webrtc.RTCPeerConnection? _connection;
+
+  /// Set by [close]. What was still opening then is released as it arrives.
+  var _closed = false;
 
   @override
   Stream<IceCandidate> get candidates => _candidates.stream;
@@ -42,8 +45,9 @@ final class WebRtcCallMedia implements CallMedia {
 
   @override
   Future<MediaStream> open({required bool video}) async {
+    final MediaStream local;
     try {
-      return _local = await webrtc.navigator.mediaDevices.getUserMedia({
+      local = await webrtc.navigator.mediaDevices.getUserMedia({
         'audio': true,
         'video': video ? {'facingMode': 'user'} : false,
       });
@@ -54,6 +58,11 @@ final class WebRtcCallMedia implements CallMedia {
         cause: e,
       );
     }
+    if (_closed) {
+      await _releaseLocal(local);
+      throw StateError('The call ended while its media opened');
+    }
+    return _local = local;
   }
 
   @override
@@ -121,15 +130,14 @@ final class WebRtcCallMedia implements CallMedia {
 
   @override
   Future<void> close() async {
+    _closed = true;
     final local = _local;
     final connection = _connection;
     _local = null;
     _connection = null;
-    for (final track
-        in local?.getTracks() ?? const <webrtc.MediaStreamTrack>[]) {
-      await track.stop();
+    if (local != null) {
+      await _releaseLocal(local);
     }
-    await local?.dispose();
     if (connection != null) {
       // The plugin still reports the closing link, and maybe a last path,
       // after the streams below are closed: nobody listens any more.
@@ -145,11 +153,30 @@ final class WebRtcCallMedia implements CallMedia {
     await _linkStates.close();
   }
 
-  /// Creates the peer connection and adds the opened media to it.
+  static Future<void> _releaseLocal(MediaStream local) async {
+    for (final track in local.getTracks()) {
+      await track.stop();
+    }
+    await local.dispose();
+  }
+
+  /// Creates the peer connection, once the ICE servers are known, and adds
+  /// the opened media to it.
   Future<webrtc.RTCPeerConnection> _connect() async {
+    final servers = await _iceServers;
+    if (_closed) {
+      throw StateError('The call ended before its link was created');
+    }
     final connection = await webrtc.createPeerConnection(
-      iceConfiguration(_iceServers),
+      iceConfiguration(servers),
     );
+    if (_closed) {
+      await connection.close();
+      await connection.dispose();
+      throw StateError('The call ended while its link was created');
+    }
+    // From here on, [close] closes it.
+    _connection = connection;
     connection
       ..onIceCandidate = (candidate) {
         if (candidate.candidate case final line?
@@ -179,7 +206,7 @@ final class WebRtcCallMedia implements CallMedia {
         await connection.addTrack(track, local);
       }
     }
-    return _connection = connection;
+    return connection;
   }
 
   static CallDescription _description(webrtc.RTCSessionDescription d) =>

@@ -59,10 +59,11 @@ void main() {
   CallController controller() =>
       container.read(callControllerProvider.notifier);
 
-  Future<void> setUpCalls() async {
+  Future<void> setUpCalls({HostIceServers? iceServers}) async {
     container =
         await loggedInContainer(
             session,
+            iceServers: iceServers,
             callMedia: media.call,
             systemCalls: system,
           )
@@ -86,7 +87,7 @@ void main() {
       expect(call()!.stage, CallStage.calling);
       expect(call()!.seq, 1);
       expect(call()!.localStream, media.last.local);
-      expect(media.last.iceServers, session.serverInfo.iceServers);
+      expect(await media.last.iceServers, session.serverInfo.iceServers);
 
       session.emitInfo(callInfo(CallEvent.ringing, 1));
       expect(call()!.stage, CallStage.ringing);
@@ -549,6 +550,40 @@ void main() {
       });
     });
 
+    test('a call accepted late has the whole time to connect', () {
+      fakeAsync((async) {
+        session = FakeTinodeSession(chats: [chat(bob)]);
+        unawaited(setUpCalls());
+        async.flushMicrotasks();
+        unawaited(controller().start(bob, audioOnly: true));
+        async.elapse(const Duration(seconds: 29));
+        session.emitInfo(callInfo(CallEvent.accept, 1));
+
+        async.elapse(const Duration(seconds: 34));
+        expect(call()!.stage, CallStage.connecting);
+
+        async.elapse(const Duration(seconds: 2));
+        expect(call()!.failure, CallFailure.mediaFailed);
+      });
+    });
+
+    test('a ringing call accepted late has it too', () {
+      fakeAsync((async) {
+        session = FakeTinodeSession(chats: [chat(bob)]);
+        unawaited(setUpCalls());
+        async.flushMicrotasks();
+        session.emitMessage(invite(4));
+        async.elapse(const Duration(seconds: 29));
+        unawaited(controller().accept());
+
+        async.elapse(const Duration(seconds: 34));
+        expect(call()!.stage, CallStage.connecting);
+
+        async.elapse(const Duration(seconds: 2));
+        expect(call()!.failure, CallFailure.mediaFailed);
+      });
+    });
+
     test('a connected call has no timeout', () {
       fakeAsync((async) {
         session = FakeTinodeSession(chats: [chat(bob)]);
@@ -561,6 +596,99 @@ void main() {
         async.elapse(const Duration(minutes: 5));
         expect(call()!.stage, CallStage.connected);
       });
+    });
+  });
+
+  group("the host's ICE servers", () {
+    const relay = IceServer(urls: ['turn:turn.example.com']);
+    late int asked;
+    late Completer<List<IceServer>> answer;
+
+    Future<List<IceServer>> ask() {
+      asked++;
+      return answer.future;
+    }
+
+    setUp(() async {
+      asked = 0;
+      answer = Completer();
+      session = FakeTinodeSession(chats: [chat(bob, name: 'Bob')]);
+      media = FakeCallMediaFactory();
+      system = FakeSystemCalls();
+      await setUpCalls(iceServers: ask);
+    });
+
+    test('a placed call asks once, and offers once they arrive', () async {
+      await controller().start(bob, audioOnly: true);
+      expect(asked, 1);
+      session.emitInfo(callInfo(CallEvent.accept, 1));
+      await settle();
+      expect(session.calls, isNot(contains('call usrBob 1 offer')));
+
+      answer.complete(const [relay]);
+      await settle();
+      expect(session.calls.last, 'call usrBob 1 offer');
+      expect(await media.last.iceServers, [
+        ...session.serverInfo.iceServers,
+        relay,
+      ]);
+    });
+
+    test('a ringing call asks only once accepted', () async {
+      session.emitMessage(invite(4));
+      await settle();
+      expect(asked, 0);
+
+      await controller().accept();
+      expect(asked, 1);
+    });
+
+    test('a call declined never asks', () async {
+      session.emitMessage(invite(4));
+      await settle();
+      controller().decline();
+      await settle();
+      expect(asked, 0);
+    });
+
+    test('hanging up while they load sends no offer', () async {
+      await controller().start(bob, audioOnly: true);
+      session.emitInfo(callInfo(CallEvent.accept, 1));
+      await settle();
+      controller().hangUp();
+      answer.complete(const [relay]);
+      await settle();
+
+      expect(session.calls, isNot(contains('call usrBob 1 offer')));
+      expect(call()!.stage, CallStage.ended);
+      expect(call()!.failure, isNull);
+    });
+
+    test('a call accepted on the system screen asks once connected', () async {
+      session
+        ..histories[bob] = [invite(4)]
+        ..emitStatus(const Reconnecting(attempt: 1, retryIn: Duration.zero));
+      system.emit(
+        const SystemCallAccepted(topic: bob, seq: 4, audioOnly: true),
+      );
+      await settle();
+      expect(asked, 0);
+
+      session.emitStatus(const Connected());
+      await settle();
+      expect(asked, 1);
+      answer.complete(const [relay]);
+      expect(await media.last.iceServers, contains(relay));
+    });
+
+    test('a host that fails does not end the call', () async {
+      await controller().start(bob, audioOnly: true);
+      answer.completeError(StateError('no network'));
+      session.emitInfo(callInfo(CallEvent.accept, 1));
+      await settle();
+
+      expect(session.calls.last, 'call usrBob 1 offer');
+      expect(await media.last.iceServers, session.serverInfo.iceServers);
     });
   });
 

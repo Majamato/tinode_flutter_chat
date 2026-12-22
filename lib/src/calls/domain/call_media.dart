@@ -67,5 +67,11 @@ abstract interface class CallMedia {
   Future<void> close();
 }
 
-/// Creates the [CallMedia] of one call, with the server's ICE servers.
-typedef CallMediaFactory = CallMedia Function(List<IceServer> iceServers);
+/// Creates the [CallMedia] of one call. The call's ICE servers may still be
+/// on their way: only creating the link waits for them. They never fail.
+typedef CallMediaFactory =
+    CallMedia Function(Future<List<IceServer>> iceServers);
+
+/// Gives the host's own ICE servers for a call that is starting, e.g. a TURN
+/// server with credentials made for the user.
+typedef HostIceServers = Future<List<IceServer>> Function();

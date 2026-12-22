@@ -14,6 +14,11 @@ part 'call_inputs.g.dart';
 @Riverpod(keepAlive: true)
 CallMediaFactory callMediaFactory(Ref ref) => WebRtcCallMedia.new;
 
+/// Gives the host's own ICE servers for each call; null when it has none.
+/// `createTinodeContainer` overrides it with the host's.
+@Riverpod(keepAlive: true)
+HostIceServers? hostIceServers(Ref ref) => null;
+
 /// The texts of the system's call screens; `createTinodeContainer`
 /// overrides it with the host's.
 @Riverpod(keepAlive: true)
