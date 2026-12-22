@@ -10,6 +10,7 @@ import 'package:tinode_flutter_chat/src/chats/domain/chat_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/client_id.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outgoing_message.dart';
+import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
@@ -308,6 +309,93 @@ void main() {
     expect(chatState(carol).hasOlder, isFalse);
     expect(chatState(carol).loadingOlder, isFalse);
     expect(session.calls, contains('history $carol before 6'));
+  });
+
+  group('older pages of a chat with a gap', () {
+    /// Bob's messages 4 to 10 were missed, but for 10: it was fetched alone,
+    /// as the check of a call does.
+    setUp(() async {
+      openChat().close();
+      await settle();
+      session.histories[bob]!.addAll([
+        for (var seq = 4; seq <= 10; seq++) message(bob, seq),
+      ]);
+      await container
+          .read(activeSessionProvider)!
+          .history(bob, since: 10, limit: 16);
+      session.calls.clear();
+    });
+
+    Iterable<String> olderRequests() =>
+        session.calls.where((c) => c.contains(' before '));
+
+    test('asked for offline, they load once the link is back', () async {
+      session.emitStatus(
+        const Reconnecting(attempt: 1, retryIn: Duration(seconds: 1)),
+      );
+      openChat();
+      await settle();
+      expect(chatState().seqs, [10]);
+
+      await container.read(chatControllerProvider(bob).notifier).loadOlder();
+      expect(chatState().seqs, [10]);
+      expect(chatState().hasOlder, isTrue);
+      expect(chatState().loadingOlder, isFalse);
+
+      session.emitStatus(const Connected());
+      await settle();
+      await settle();
+
+      expect(chatState().seqs, [for (var seq = 1; seq <= 10; seq++) seq]);
+      expect(chatState().hasOlder, isFalse);
+
+      // Only once: the next reconnect has nothing to make up for.
+      session.emitStatus(const Connected());
+      await settle();
+      await settle();
+      expect(olderRequests(), hasLength(1));
+    });
+
+    test('nobody asked for stay unloaded after a reconnect', () async {
+      openChat();
+      await settle();
+      session.emitStatus(const Connected());
+      await settle();
+
+      expect(chatState().seqs, [10]);
+      expect(olderRequests(), isEmpty);
+    });
+
+    test('one that lands after the chat started over leaves no hole', () async {
+      openChat();
+      await settle();
+      final notifier = container.read(chatControllerProvider(bob).notifier);
+
+      final hold = session.holdHistory = Completer<void>();
+      final loading = notifier.loadOlder();
+      await settle();
+      expect(olderRequests(), hasLength(1));
+      // Only the older page waits.
+      session.holdHistory = null;
+
+      const last = 20 + historyPageSize;
+      session.histories[bob]!.addAll([
+        for (var seq = 11; seq <= last; seq++) message(bob, seq),
+      ]);
+      session.emitStatus(const Connected());
+      await settle();
+      expect(chatState().firstSeq, 21);
+
+      hold.complete();
+      await loading;
+      expect(chatState().firstSeq, 21);
+      expect(chatState().hasOlder, isTrue);
+      expect(chatState().loadingOlder, isFalse);
+
+      await notifier.loadOlder();
+      expect(chatState().seqs, [for (var seq = 1; seq <= last; seq++) seq]);
+      expect(chatState().hasOlder, isFalse);
+    });
   });
 
   test('opening a chat the list lacks fetches that chat', () async {

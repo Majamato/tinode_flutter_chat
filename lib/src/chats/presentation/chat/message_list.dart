@@ -19,9 +19,10 @@ import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_str
 /// whether anyone types, and padding changes (a bar or the keyboard)
 /// rebuild only this. It scrolls under the app bar and the
 /// composer, padded by their heights (the `MediaQuery` padding the
-/// `Scaffold` gives it). Scrolling near the top loads older messages. A
-/// message the user asked to see is scrolled to, or a snack bar says it
-/// can't be shown.
+/// `Scaffold` gives it). Older messages load as a scroll nears the top, and
+/// without one while the loaded ones don't fill the screen, since a list
+/// that short can't be scrolled. A message the user asked to see is
+/// scrolled to, or a snack bar says it can't be shown.
 class MessageList extends ConsumerStatefulWidget {
   const MessageList({required this.topic, super.key});
 
@@ -32,7 +33,7 @@ class MessageList extends ConsumerStatefulWidget {
 }
 
 class _MessageListState extends ConsumerState<MessageList> {
-  /// How close to the oldest loaded message a scroll starts the next page.
+  /// How close to the oldest loaded message the next page starts to load.
   static const _loadOlderExtent = 400.0;
 
   /// Room between the bubbles and the sides of the screen.
@@ -63,13 +64,23 @@ class _MessageListState extends ConsumerState<MessageList> {
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
+    _scroll.addListener(_loadOlderIfNear);
     // At once too: a reveal may be done before the list first shows.
-    ref.listenManual(
-      chatControllerProvider(widget.topic).select((s) => s.reveal),
-      (_, reveal) => _onReveal(reveal),
-      fireImmediately: true,
-    );
+    ref
+      ..listenManual(
+        chatControllerProvider(widget.topic).select((s) => s.reveal),
+        (_, reveal) => _onReveal(reveal),
+        fireImmediately: true,
+      )
+      // By what is loaded, not by the list's height: the indicator changes
+      // that too, so a load that fails would start itself again for good.
+      ..listenManual(
+        chatControllerProvider(
+          widget.topic,
+        ).select((s) => (s.firstSeq, s.hasOlder, s.seqs)),
+        (_, _) => _fillScreen(),
+        fireImmediately: true,
+      );
   }
 
   @override
@@ -79,7 +90,21 @@ class _MessageListState extends ConsumerState<MessageList> {
     super.dispose();
   }
 
-  void _onScroll() {
+  /// Loads older messages if the loaded ones leave room for them, once the
+  /// next frame has laid them out.
+  void _fillScreen() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted &&
+            _scroll.hasClients &&
+            _scroll.position.hasContentDimensions) {
+          _loadOlderIfNear();
+        }
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _loadOlderIfNear() {
     if (_scroll.position.extentAfter < _loadOlderExtent) {
       unawaited(
         ref.read(chatControllerProvider(widget.topic).notifier).loadOlder(),

@@ -555,11 +555,14 @@ ChatPreview>>`):
    or the server's echo, whichever comes first) replaces it by client ID.
 3. What the user sees is marked read on the server and in the chat list. While the app is hidden
    nothing is: the newest marker waits until it is shown (`BackgroundPolicy`).
-4. Scrolling to the top calls `loadOlder()`. Closing the screen disposes the provider, which
-   detaches from the topic.
+4. `MessageList` calls `loadOlder()` as a scroll nears the top, and without one while the loaded
+   messages don't fill the screen: the newest block may be short, e.g. only a call, with a gap
+   below. A load that got nothing, e.g. while offline, runs again after the next sync. Closing the
+   screen disposes the provider, which detaches from the topic.
 5. After a reconnect it catches up. When a full page came back the gap is too wide to show:
    `ChatState.restartedWith` starts over from that page, keeping the outbox, and older pages fill
-   in from the cache and the server. Deletions remove their bubbles (`withoutSeqs`). Messages a
+   in from the cache and the server. An older page still on its way then is dropped, or it would
+   hide the messages in between. Deletions remove their bubbles (`withoutSeqs`). Messages a
    push put in the cache while the link was down show first, as soon as the app does.
 6. A message that replaces another (`head.replace`, as the server does to record a call's progress)
    is no bubble of its own: it updates its target, or waits in `ChatState.pending` until an older

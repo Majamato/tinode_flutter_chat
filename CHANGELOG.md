@@ -4,6 +4,11 @@
   with credentials made for the signed-in user, added to the server's list. Asked for when a call is
   placed or accepted, never while it only rings. If it fails or takes more than 3 seconds, the call
   goes on with the server's list. `IceServer` is exported.
+- **Fix:** a chat could show only its newest messages, e.g. a call that came after others were
+  missed offline, with no way to see the rest: too short to scroll, it never loaded them. It now
+  loads older messages until they fill the screen, as soon as there is a link.
+- **Fix:** an older page that arrived just after a chat started over from its newest messages could
+  hide those in between until the chat was opened again.
 - **Fix:** accepting a call restarts the time it has to connect. One accepted at the last moment had
   only a few seconds, and could end as failed.
 - **Fix:** a call that can only go through a TURN server no longer ends as soon as that server

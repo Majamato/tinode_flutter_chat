@@ -79,7 +79,7 @@ final class ChatControllerProvider
   }
 }
 
-String _$chatControllerHash() => r'b045978fa5139a3d12df50cd804eada60f6bda4a';
+String _$chatControllerHash() => r'370f9e464fc382b20a05645b0d03ac2c458ac011';
 
 /// One open chat: shows what the cache holds, attaches to the topic,
 /// catches up with the server, merges live messages and the outbox, and

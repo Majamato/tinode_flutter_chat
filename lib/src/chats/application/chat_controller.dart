@@ -61,6 +61,10 @@ class ChatController extends _$ChatController {
   Timer? _revealTimer;
   var _revealing = false;
 
+  /// The last [loadOlder] got nothing, e.g. for lack of a link: the next
+  /// sync asks again.
+  var _olderMissed = false;
+
   @override
   ChatState build(String topic) {
     final lifetime = _lifetime = BuildLifetime(ref);
@@ -77,6 +81,7 @@ class ChatController extends _$ChatController {
     _unseen = null;
     _readPending = null;
     _revealing = false;
+    _olderMissed = false;
     final link = _Link();
     // Alive as long as the chat: it syncs once attached.
     ref
@@ -142,7 +147,8 @@ class ChatController extends _$ChatController {
   }
 
   /// Loads the page before the oldest loaded message: from the cache, or
-  /// from the server for what it lacks.
+  /// from the server for what it lacks. If that gives nothing, e.g. while
+  /// offline, it runs again once the chat is up to date with the server.
   Future<void> loadOlder() async {
     final before = state.firstSeq;
     if (!state.hasOlder || state.loadingOlder || before == null) {
@@ -150,6 +156,14 @@ class ChatController extends _$ChatController {
     }
 
     final lifetime = _lifetime;
+    // Once the chat started over from a newer page, this one would hide the
+    // messages between the two.
+    bool isStale() {
+      final first = state.firstSeq;
+      return !lifetime.isActive || first == null || first > before;
+    }
+
+    _olderMissed = false;
     state = state.withLoadingOlder(loading: true);
     try {
       final page = await _session.olderPage(
@@ -157,14 +171,16 @@ class ChatController extends _$ChatController {
         before: before,
         limit: historyPageSize,
       );
-      if (!lifetime.isActive) {
+      if (isStale()) {
         return;
       }
+      _olderMissed = page.messages.isEmpty && !page.reachedStart;
       state = state
           .withMessages(page.messages.map(_toMessage))
           .withLoadingOlder(loading: false, hasOlder: !page.reachedStart);
     } on Object {
-      if (lifetime.isActive) {
+      if (!isStale()) {
+        _olderMissed = true;
         state = state.withLoadingOlder(loading: false);
       }
     }
@@ -283,13 +299,17 @@ class ChatController extends _$ChatController {
         state = caughtUp.gap
             // Too much arrived to show at once: start over from the newest
             // page; older ones load from there, cached or not.
-            ? state
-                  .restartedWith(messages)
-                  .ready(hasOlder: _startsAfterFirst(caughtUp.messages))
+            ? _restartedWith(
+                messages,
+                hasOlder: _startsAfterFirst(caughtUp.messages),
+              )
             : state.withMessages(messages);
       }
       _markCaughtUp();
       unawaited(_continueReveal());
+      if (_olderMissed) {
+        unawaited(loadOlder());
+      }
     } on FormerGroupException {
       if (lifetime.isActive && state.status != LoadStatus.ready) {
         state = state.ready(hasOlder: false);
@@ -316,9 +336,19 @@ class ChatController extends _$ChatController {
     }
     final messages = stored.messages.map(_toMessage);
     state = stored.messages.first.seq > last + 1
-        ? state.restartedWith(messages).ready(hasOlder: !stored.reachedStart)
+        ? _restartedWith(messages, hasOlder: !stored.reachedStart)
         : state.withMessages(messages);
     _markLastRead();
+  }
+
+  /// The chat started over from [messages], with nothing missed before them
+  /// yet.
+  ChatState _restartedWith(
+    Iterable<ChatMessage> messages, {
+    required bool hasOlder,
+  }) {
+    _olderMissed = false;
+    return state.restartedWith(messages).ready(hasOlder: hasOlder);
   }
 
   /// Takes the peer's last seen from the direct chat's description: the
