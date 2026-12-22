@@ -204,15 +204,52 @@ void main() {
       expect(call()!.stage, CallStage.ended);
     });
 
-    test('a failed link hangs up', () async {
-      await controller().start(bob, audioOnly: false);
-      session.emitInfo(callInfo(CallEvent.accept, 1));
-      await settle();
+    test('a link that fails before all paths arrived goes on', () {
+      fakeAsync((async) {
+        session = FakeTinodeSession(chats: [chat(bob)]);
+        unawaited(setUpCalls());
+        async.flushMicrotasks();
+        unawaited(controller().start(bob, audioOnly: true));
+        async.flushMicrotasks();
+        session.emitInfo(callInfo(CallEvent.accept, 1));
+        async.flushMicrotasks();
 
-      media.last.emitLink(CallLinkState.failed);
+        // A TURN server refuses the peer's private addresses at once, and
+        // WebRTC has nothing left to try until the public ones arrive.
+        for (var i = 0; i < 2; i++) {
+          media.last
+            ..emitLink(CallLinkState.connecting)
+            ..emitLink(CallLinkState.failed);
+        }
+        async.flushMicrotasks();
+        expect(call()!.stage, CallStage.connecting);
 
-      expect(call()!.failure, CallFailure.mediaFailed);
-      expect(session.calls, contains('call usrBob 1 hangUp'));
+        media.last
+          ..emitLink(CallLinkState.connecting)
+          ..emitLink(CallLinkState.connected);
+        async.elapse(const Duration(minutes: 1));
+        expect(call()!.stage, CallStage.connected);
+      });
+    });
+
+    test('a link that keeps failing hangs up', () {
+      fakeAsync((async) {
+        session = FakeTinodeSession(chats: [chat(bob)]);
+        unawaited(setUpCalls());
+        async.flushMicrotasks();
+        unawaited(controller().start(bob, audioOnly: true));
+        async.flushMicrotasks();
+        session.emitInfo(callInfo(CallEvent.accept, 1));
+        async.flushMicrotasks();
+
+        media.last.emitLink(CallLinkState.failed);
+        async.elapse(callFailedLinkGrace - const Duration(milliseconds: 1));
+        expect(call()!.stage, CallStage.connecting);
+
+        async.elapse(const Duration(milliseconds: 1));
+        expect(call()!.failure, CallFailure.mediaFailed);
+        expect(session.calls, contains('call usrBob 1 hangUp'));
+      });
     });
 
     test('a dropped link reconnects without ending the call', () async {
@@ -282,8 +319,9 @@ void main() {
         hasLength(2),
       );
 
-      media.last.emitLink(CallLinkState.failed);
-      controller().closeEnded();
+      controller()
+        ..hangUp()
+        ..closeEnded();
       expect(call(), isNull);
     });
 

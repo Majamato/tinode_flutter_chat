@@ -6,6 +6,8 @@
   goes on with the server's list. `IceServer` is exported.
 - **Fix:** accepting a call restarts the time it has to connect. One accepted at the last moment had
   only a few seconds, and could end as failed.
+- **Fix:** a call that can only go through a TURN server no longer ends as soon as that server
+  refuses the peer's private addresses. It waits up to 10 seconds for others.
 - **Fix:** hanging up while the microphone or the link was still opening could leave it open.
 - **New:** `TinodeChatFeatures.minLoginLength` (unset by default): the sign-up form tells the user
   the fewest characters a login may have, and refuses a shorter one before sending anything. Set

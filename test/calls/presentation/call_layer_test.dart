@@ -192,7 +192,7 @@ void main() {
 
     // The bar shows how the call ended, then goes.
     media.last.emitLink(CallLinkState.failed);
-    await tester.pump();
+    await tester.pump(callFailedLinkGrace);
     expect(find.text('The call could not be connected.'), findsWidgets);
     await tester.pump(const Duration(seconds: 3));
     expect(find.bySemanticsLabel(RegExp('^Return to call')), findsNothing);

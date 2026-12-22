@@ -34,6 +34,10 @@ const callLostLinger = Duration(seconds: 12);
 /// before it ends as lost.
 const callReconnectTimeout = Duration(seconds: 20);
 
+/// How long a link that failed before it ever connected waits for more of
+/// the peer's network paths before the call ends.
+const callFailedLinkGrace = Duration(seconds: 10);
+
 /// How long this device waits for a call to connect beyond the server's
 /// call timeout before it gives up by itself.
 const callSetupMargin = Duration(seconds: 5);
@@ -707,7 +711,9 @@ class CallController extends _$CallController {
         _resources?.stopReconnectTimer();
         _update((c) => c.copyWith(reconnecting: false));
       case CallLinkState.connected:
-        _resources?.stopSetupTimer();
+        _resources
+          ?..stopSetupTimer()
+          ..stopReconnectTimer();
         _update(
           (c) =>
               c.copyWith(stage: CallStage.connected, connectedAt: clock.now()),
@@ -718,6 +724,14 @@ class CallController extends _$CallController {
         if (state case ActiveCall(audioOnly: false)) {
           unawaited(_setSpeaker(on: true));
         }
+      case CallLinkState.failed when state?.stage != CallStage.connected:
+        // Not final yet: the peer's network paths arrive one by one, and a
+        // TURN server refuses its private addresses at once. WebRTC tries
+        // again with each new path.
+        _resources?.startReconnectTimer(
+          callFailedLinkGrace,
+          () => _end(failure: CallFailure.mediaFailed, notifyPeer: true),
+        );
       case CallLinkState.failed || CallLinkState.closed:
         _end(
           failure: state?.stage == CallStage.connected
@@ -733,6 +747,8 @@ class CallController extends _$CallController {
           callReconnectTimeout,
           () => _end(failure: CallFailure.callLost, notifyPeer: true),
         );
+      case CallLinkState.connecting when state?.stage != CallStage.connected:
+        _resources?.stopReconnectTimer();
       case CallLinkState.connecting || CallLinkState.disconnected:
     }
   }

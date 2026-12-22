@@ -115,7 +115,8 @@ final class CallResources {
 
   void stopSetupTimer() => _setupTimer?.cancel();
 
-  /// Calls [onTimeout] after [timeout], unless [stopReconnectTimer] or
+  /// For a link that is down, or failed before it connected: calls
+  /// [onTimeout] after [timeout], unless [stopReconnectTimer] or
   /// [release] comes first. A timer that already runs keeps its deadline.
   void startReconnectTimer(Duration timeout, void Function() onTimeout) {
     if (!(_reconnectTimer?.isActive ?? false)) {

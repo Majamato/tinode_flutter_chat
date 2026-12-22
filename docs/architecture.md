@@ -631,7 +631,8 @@ during a call doesn't end the call.
    accepted here. `CallMedia` gets them as a future that never fails, and only creating the link
    waits for it. After `hostIceServersTimeout` (3 s) the server's go alone.
 4. The call ends on a hang-up (ours or the server's `info`), on the server's update saying it's
-   over, on a failed WebRTC link, when the connection drops (the server ends it anyway), or when
+   over, on a failed WebRTC link (one that never connected gets `callFailedLinkGrace`, 10 s, for
+   more of the peer's paths: a TURN server refuses its private addresses at once), when the connection drops (the server ends it anyway), or when
    nothing connects within the server's `callTimeout` plus `callSetupMargin`, counted from the
    ringing and again from the accept. The ended call
    shows for `callEndedLinger` (2 s), then the state goes back to null.
