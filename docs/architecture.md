@@ -626,8 +626,12 @@ during a call doesn't end the call.
 2. *Incoming:* a call message (`head.webrtc: started`) arrives live in an attached chat, or, for
    any other chat, `pres msg` on `me` starts an **invite check**: attach the chat, read from that
    seq, and ring if the call isn't already answered or over (`CallInvite.findIn`). The check's
-   attach becomes the call's. Ringing sends `ringing`; Accept opens the media, sends `accept`, and
-   answers the caller's offer.
+   attach becomes the call's. The server repeats neither after a reconnect, so when the cache of a
+   direct chat changes (`storedChanges`), its newest logged call gets one check too, if it has no
+   outcome yet and is younger than `callPushLifetime` (30 s). A dropped link doesn't stop the
+   ringing: the server ends a drop's calls only once accepted. The call can be accepted or declined
+   meanwhile, and once connected again the same history read tells whether it still waits. Ringing
+   sends `ringing`; Accept opens the media, sends `accept`, and answers the caller's offer.
 3. Each side holds the peer's ICE candidates back until the peer's description is set.
    The link's **ICE servers** are the server's plus the host's (`TinodeChat.iceServers`,
    `callIceServers`), asked for when the media opens: once connected, and only for a call placed or

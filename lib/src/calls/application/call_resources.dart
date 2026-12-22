@@ -37,8 +37,10 @@ final class CallResources {
   /// Completes when the call is over.
   Future<void> get whenReleased => _whenReleased.future;
 
-  /// The call was accepted on the system's screen and hasn't reached the
-  /// server yet: the session may still be connecting, which doesn't end it.
+  /// The server must say whether the call still waits before it goes on: it
+  /// was accepted on the system's screen before this session held it, or the
+  /// link dropped while it rang. A session that is still connecting doesn't
+  /// end it.
   bool awaitingServer = false;
 
   /// Null until [useMedia], and again after [release].
@@ -50,6 +52,23 @@ final class CallResources {
   /// Attaches [topic] for the call. Completes with false, and detaches
   /// again, if the call was released meanwhile.
   Future<bool> attach(String topic) => _attached = _attach(topic);
+
+  /// [attached], after attaching [topic] again if that failed, e.g. as the
+  /// link dropped. Callers that overlap share one attach: [release] gives
+  /// back only one.
+  Future<bool> ensureAttached(String topic) async {
+    while (_attached != null) {
+      final current = _attached;
+      try {
+        return await current!;
+      } on Object {
+        if (identical(current, _attached)) {
+          break;
+        }
+      }
+    }
+    return attach(topic);
+  }
 
   /// Takes over [topic], which an invite check attached already.
   void adopt(String topic) {

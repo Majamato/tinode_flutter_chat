@@ -6,11 +6,13 @@ import 'package:riverpod/riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_controller.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_minimized.dart';
+import 'package:tinode_flutter_chat/src/calls/application/call_push_handler.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
 
 import '../../support/fake_call_media.dart';
 import '../../support/fake_system_calls.dart';
@@ -59,13 +61,17 @@ void main() {
   CallController controller() =>
       container.read(callControllerProvider.notifier);
 
-  Future<void> setUpCalls({HostIceServers? iceServers}) async {
+  Future<void> setUpCalls({
+    HostIceServers? iceServers,
+    TinodeChatFeatures features = const TinodeChatFeatures(),
+  }) async {
     container =
         await loggedInContainer(
             session,
             iceServers: iceServers,
             callMedia: media.call,
             systemCalls: system,
+            features: features,
           )
           ..listen(callControllerProvider, (_, _) {});
   }
@@ -598,12 +604,237 @@ void main() {
     });
   });
 
+  group('a call placed while this device was offline', () {
+    /// How often the server was asked whether call 2 still waits.
+    int asked() =>
+        session.calls.where((c) => c == 'history usrBob since 2').length;
+
+    /// The link comes back after bob wrote and called, [ago].
+    Future<void> comeBack(
+      List<DataMessage> Function(DateTime time) missed, {
+      Duration ago = const Duration(seconds: 5),
+    }) async {
+      container.listen(chatListControllerProvider, (_, _) {});
+      await settle();
+      session.emitStatus(
+        const Reconnecting(attempt: 1, retryIn: Duration.zero),
+      );
+      final messages = missed(DateTime.now().subtract(ago));
+      session.histories[bob] = messages;
+      session.chats
+        ..clear()
+        ..add(chat(bob, name: 'Bob', lastSeq: messages.last.seq));
+      session.calls.clear();
+      session.emitStatus(const Connected());
+      for (var i = 0; i < 5; i++) {
+        await settle();
+      }
+    }
+
+    test('rings if it still waits', () async {
+      await comeBack(
+        (time) => [
+          message(bob, 1, time: time),
+          callMessage(bob, 2, audioOnly: true, time: time),
+          message(bob, 3, time: time),
+        ],
+      );
+
+      expect(
+        call(),
+        isA<ActiveCall>()
+            .having((c) => c.stage, 'stage', CallStage.incoming)
+            .having((c) => c.seq, 'seq', 2)
+            .having((c) => c.audioOnly, 'audioOnly', isTrue),
+      );
+      expect(session.calls, contains('call usrBob 2 ringing'));
+      expect(asked(), 1);
+      expect(session.attachCount(bob), 1);
+    });
+
+    test('does not ring once it is over', () async {
+      await comeBack(
+        (time) => [
+          callMessage(bob, 2, time: time),
+          callUpdate(bob, 3, 2, CallState.missed),
+        ],
+      );
+
+      expect(call(), isNull);
+      expect(asked(), 0);
+    });
+
+    test('does not ring when the server gave up on it long ago', () async {
+      await comeBack(
+        (time) => [callMessage(bob, 2, time: time)],
+        ago: callPushLifetime,
+      );
+
+      expect(call(), isNull);
+      expect(asked(), 0);
+    });
+
+    test("a call from the user's other device does not ring", () async {
+      await comeBack((time) => [callMessage(bob, 2, from: alice, time: time)]);
+
+      expect(call(), isNull);
+      expect(asked(), 0);
+    });
+
+    test('declined, it does not ring again before the server '
+        'records it', () async {
+      await comeBack((time) => [callMessage(bob, 2, time: time)]);
+      controller()
+        ..decline()
+        ..closeEnded();
+      await settle();
+
+      // Any change of the chat meanwhile, e.g. another message.
+      session.histories[bob]!.add(message(bob, 3));
+      session.emitMessage(message(bob, 3));
+      await settle();
+      await settle();
+
+      expect(call(), isNull);
+      expect(
+        session.calls.where((c) => c == 'call usrBob 2 ringing'),
+        hasLength(1),
+      );
+    });
+
+    test('a kind the host turned off is asked about once, not for '
+        'good', () async {
+      session = FakeTinodeSession(chats: [chat(bob, name: 'Bob')]);
+      await setUpCalls(features: const TinodeChatFeatures(videoCalls: false));
+      await comeBack((time) => [callMessage(bob, 2, time: time)]);
+
+      expect(call(), isNull);
+      expect(asked(), 1);
+      expect(session.attachCount(bob), 0);
+    });
+  });
+
   test('a dropped connection ends the call', () async {
     await controller().start(bob, audioOnly: true);
 
     session.emitStatus(const Reconnecting(attempt: 1, retryIn: Duration.zero));
 
     expect(call()!.failure, CallFailure.connectionLost);
+  });
+
+  group('a ringing call whose link drops', () {
+    Future<void> settled() async {
+      for (var i = 0; i < 4; i++) {
+        await settle();
+      }
+    }
+
+    setUp(() async {
+      session.histories[bob] = [invite(4)];
+      session.emitMessage(invite(4));
+      await settle();
+      session
+        ..emitStatus(const Reconnecting(attempt: 1, retryIn: Duration.zero))
+        ..calls.clear();
+    });
+
+    test('goes on ringing if it still waits once back', () async {
+      expect(call()!.stage, CallStage.incoming);
+
+      session.emitStatus(const Connected());
+      await settled();
+
+      expect(call()!.stage, CallStage.incoming);
+      expect(session.calls, contains('history usrBob since 4'));
+      expect(session.calls.last, 'call usrBob 4 ringing');
+      expect(system.ringing, hasLength(1));
+
+      await controller().accept();
+      expect(session.calls.last, 'call usrBob 4 accept');
+    });
+
+    test('stops, as missed, if it ended meanwhile', () async {
+      session.histories[bob]!.add(update(5, 4, CallState.missed));
+      session.emitStatus(const Connected());
+      await settled();
+
+      expect(call()!.stage, CallStage.ended);
+      expect(call()!.failure, isNull);
+      expect(system.ringing, isEmpty);
+      expect(session.attachCount(bob), 0);
+    });
+
+    test('goes away if another device took it meanwhile', () async {
+      session.histories[bob]!.add(update(5, 4, CallState.accepted));
+      session.emitStatus(const Connected());
+      await settled();
+
+      expect(call(), isNull);
+      expect(session.attachCount(bob), 0);
+    });
+
+    test('goes on through a second drop', () async {
+      final hold = session.holdHistory = Completer<void>();
+      session.emitStatus(const Connected());
+      await settle();
+      session.emitStatus(
+        const Reconnecting(attempt: 1, retryIn: Duration.zero),
+      );
+      hold.complete();
+      await settled();
+      expect(call()!.stage, CallStage.incoming);
+
+      session.emitStatus(const Connected());
+      await settled();
+      expect(session.calls.last, 'call usrBob 4 ringing');
+    });
+
+    test('accepted meanwhile, tells the caller once back', () async {
+      final accepting = controller().accept();
+      await settle();
+      expect(call()!.stage, CallStage.connecting);
+      expect(session.calls, isNot(contains('call usrBob 4 accept')));
+
+      session.emitStatus(const Connected());
+      await accepting;
+      expect(session.calls.last, 'call usrBob 4 accept');
+
+      controller().hangUp();
+      await settled();
+      expect(session.attachCount(bob), 0);
+    });
+
+    test('declined meanwhile, tells the caller once back', () async {
+      controller().decline();
+      expect(call()!.stage, CallStage.ended);
+
+      session.emitStatus(const Connected());
+      await settled();
+      expect(session.calls, contains('call usrBob 4 hangUp'));
+    });
+  });
+
+  test('a call whose link drops while its chat attaches is attached once '
+      'when back', () async {
+    session
+      ..histories[bob] = [invite(4)]
+      ..refuseAttach.add(bob)
+      ..emitMessage(invite(4));
+    await settle();
+    expect(session.attachCount(bob), 0);
+    session
+      ..refuseAttach.clear()
+      ..emitStatus(const Reconnecting(attempt: 1, retryIn: Duration.zero));
+
+    final accepting = controller().accept();
+    session.emitStatus(const Connected());
+    await accepting;
+    expect(session.calls.last, 'call usrBob 4 accept');
+    expect(session.attachCount(bob), 1);
+
+    controller().hangUp();
+    await settle();
+    expect(session.attachCount(bob), 0);
   });
 
   group('timers', () {

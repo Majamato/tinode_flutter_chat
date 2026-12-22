@@ -214,6 +214,8 @@ fvm flutter test --tags integration --run-skipped --concurrency=1
   so the whole call flow runs without audio. A fake link that drops (`emitLink(disconnected)`)
   shows the call reconnecting while the server keeps it going; alice's socket, cut through
   `SeverableConnector`, shows that the server ends a call whose session dropped.
+- `offline_test.dart` takes bob's phone offline and back (`goOffline`, `goOnline`) while alice writes
+  and calls, once with a socket that opens after the attempt that replaced it, and while a call rings.
 - `email_test.dart` is tagged `smtp`, not `integration`: it needs the server's mail override, which
   requires an email at sign-up and so breaks the other suites. Start it with
   run `fvm flutter test --tags smtp --run-skipped`, then go back with `docker compose up -d`.

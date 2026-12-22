@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_ice_servers.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_inputs.dart';
+import 'package:tinode_flutter_chat/src/calls/application/call_push_handler.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_resources.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
@@ -14,6 +15,8 @@ import 'package:tinode_flutter_chat/src/calls/domain/call_invite.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/cached_call.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
@@ -52,13 +55,19 @@ const _inviteCheckPageSize = 16;
 /// The call's topic stays attached for the whole call, whatever screen is
 /// open. Incoming calls arrive as a call message in an attached chat, or,
 /// for other chats, as `pres msg` on `me`, after which an *invite check*
-/// attaches the chat and reads the new message.
+/// attaches the chat and reads the new message. The server repeats neither
+/// after a reconnect, so a recent call that a catch-up brings gets an invite
+/// check too: it rings if it still waits.
 ///
 /// Each call is reported to the phone's own call screens ([SystemCalls]),
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
 /// connected, if the call still waits.
+///
+/// A call goes on ringing through a dropped link, and can be accepted or
+/// declined meanwhile: once connected again, the server tells whether it
+/// still waits.
 @Riverpod(keepAlive: true)
 class CallController extends _$CallController {
   late TinodeSession _session;
@@ -75,6 +84,10 @@ class CallController extends _$CallController {
 
   /// Chats with an invite check running.
   final _checking = <String>{};
+
+  /// The last call that needs no check as one still waiting: it rang here,
+  /// was answered or declined on the system's screen, or was checked.
+  ({String topic, int seq})? _known;
 
   /// The latest state, for `onDispose`, where reading `state` is not
   /// allowed.
@@ -100,6 +113,7 @@ class CallController extends _$CallController {
     }
     _session = session;
     _me = me;
+    _known = null;
 
     final subscriptions = [
       session.messages.listen(_onMessage),
@@ -109,6 +123,9 @@ class CallController extends _$CallController {
       session.presence
           .where((p) => p.topic == 'me' && p.event == PresenceEvent.message)
           .listen(_onNewMessageElsewhere),
+      session.storedChanges
+          .where((topic) => TopicKind.of(topic) == TopicKind.direct)
+          .listen((topic) => unawaited(_checkWaiting(session, topic))),
       session.statusChanges.listen(_onStatus),
       _systemCalls.actions.listen(_onSystemAction),
     ];
@@ -216,7 +233,17 @@ class CallController extends _$CallController {
         ),
       );
     }
-    await _join(resources, call.topic, seq, audioOnly: call.audioOnly);
+    if (resources.awaitingServer) {
+      // The link dropped while it rang.
+      await _joinOnceKnown(
+        resources,
+        call.topic,
+        seq,
+        audioOnly: call.audioOnly,
+      );
+    } else {
+      await _join(resources, call.topic, seq, audioOnly: call.audioOnly);
+    }
   }
 
   /// Opens the microphone (and camera) for the accepted call [seq], then
@@ -361,6 +388,43 @@ class CallController extends _$CallController {
     }
   }
 
+  /// The cache of [topic] changed, maybe by a catch-up: a call to the user
+  /// that started moments ago and has no outcome yet may still wait, which
+  /// the server tells.
+  Future<void> _checkWaiting(ChatSession session, String topic) async {
+    final lifetime = _lifetime;
+    bool isFree() =>
+        lifetime.isActive &&
+        (state?.isOver ?? true) &&
+        !_checking.contains(topic);
+
+    if (!isFree()) {
+      return;
+    }
+    final CachedCall? newest;
+    try {
+      final page = await session.storedCallPage(topics: {topic}, limit: 1);
+      newest = page.calls.firstOrNull;
+    } on Object {
+      // Without the call log only live calls ring.
+      return;
+    }
+    if (newest == null || newest.updates.isNotEmpty || !isFree()) {
+      return;
+    }
+    final message = newest.message;
+    final call = (topic: topic, seq: message.seq);
+    if (call == _known ||
+        clock.now().difference(message.time) >= callPushLifetime ||
+        CallInvite.of(message, me: _me) == null) {
+      return;
+    }
+    // Before the check, whose fetch changes the cache again.
+    _known = call;
+    _checking.add(topic);
+    await _checkInvite(topic, message.seq);
+  }
+
   Future<void> _checkInvite(String topic, int seq) async {
     final session = _session;
     final lifetime = _lifetime;
@@ -368,6 +432,7 @@ class CallController extends _$CallController {
       await session.attach(topic);
     } on Object {
       _checking.remove(topic);
+      _forgetCheck(topic, seq);
       return;
     }
     var kept = false;
@@ -384,11 +449,20 @@ class CallController extends _$CallController {
       }
     } on Object {
       // A chat we cannot read has no call for us.
+      _forgetCheck(topic, seq);
     } finally {
       _checking.remove(topic);
       if (!kept) {
         unawaited(_detach(session, topic));
       }
+    }
+  }
+
+  /// The check of call [seq] failed, e.g. as the link dropped again: the
+  /// next catch-up may check it once more.
+  void _forgetCheck(String topic, int seq) {
+    if (_known == (topic: topic, seq: seq)) {
+      _known = null;
     }
   }
 
@@ -445,11 +519,69 @@ class CallController extends _$CallController {
     }
   }
 
-  /// The server ends calls whose session dropped, so a drop ends ours. A
-  /// call accepted from the system waits for the session to connect.
+  /// The server ends the calls whose session dropped, so a drop ends ours.
+  /// But one that only rings here isn't this session's yet: the caller goes
+  /// on waiting, and a phone that changes network is back within seconds. It
+  /// goes on ringing, and once connected the server tells whether it still
+  /// waits. So does a call accepted before the session was connected.
   void _onStatus(ConnectionStatus status) {
-    if (status is! Connected && !(_resources?.awaitingServer ?? false)) {
-      _end(failure: CallFailure.connectionLost, notifyPeer: false);
+    final resources = _resources;
+    if (status is! Connected) {
+      if (resources != null && state?.stage == CallStage.incoming) {
+        resources.awaitingServer = true;
+      } else if (!(resources?.awaitingServer ?? false)) {
+        _end(failure: CallFailure.connectionLost, notifyPeer: false);
+      }
+    } else if (resources != null && resources.awaitingServer) {
+      if (state case ActiveCall(
+        stage: CallStage.incoming,
+        :final topic,
+        :final seq?,
+      )) {
+        unawaited(_ringOn(resources, topic, seq));
+      }
+    }
+  }
+
+  /// Connected again while call [seq] rings: goes on ringing if it still
+  /// waits, and stops otherwise. One accepted meanwhile is left to
+  /// [_joinOnceKnown].
+  Future<void> _ringOn(CallResources resources, String topic, int seq) async {
+    bool isRinging() =>
+        !resources.isReleased && state?.stage == CallStage.incoming;
+
+    try {
+      if (!await resources.ensureAttached(topic)) {
+        return;
+      }
+      final page = await _session.history(
+        topic,
+        since: seq,
+        limit: _inviteCheckPageSize,
+      );
+      if (!isRinging()) {
+        return;
+      }
+      if (CallInvite.findIn(page, seq, me: _me) != null) {
+        resources.awaitingServer = false;
+        // The first one may have been lost with the link.
+        _send(topic, seq, CallEvent.ringing);
+      } else if (page.any(
+        (m) =>
+            m.head?.replacesSeq == seq &&
+            m.head?.callState == CallState.accepted,
+      )) {
+        // Another device of this user took it.
+        _dismiss();
+      } else {
+        _end(notifyPeer: false);
+      }
+    } on Object {
+      // After another drop the next connect asks again. Otherwise it can't
+      // be answered here.
+      if (isRinging() && _session.status is Connected) {
+        _end(notifyPeer: false);
+      }
     }
   }
 
@@ -470,6 +602,7 @@ class CallController extends _$CallController {
       case SystemCallEnded() when held:
         hangUp();
       case SystemCallEnded(:final topic, :final seq):
+        _known = (topic: topic, seq: seq);
         // Rung by a push while this session was away: tell the caller.
         unawaited(_hangUpUnheld(topic, seq));
       case SystemCallMuted(:final muted) when held && muted == call.micOn:
@@ -509,6 +642,7 @@ class CallController extends _$CallController {
       }
       return;
     }
+    _known = (topic: topic, seq: seq);
     final resources = _begin(
       ActiveCall(
         topic: topic,
@@ -521,10 +655,12 @@ class CallController extends _$CallController {
       ),
     )..awaitingServer = true;
     _startSetupTimer(resources);
-    unawaited(_joinFromSystem(resources, topic, seq, audioOnly: audioOnly));
+    unawaited(_joinOnceKnown(resources, topic, seq, audioOnly: audioOnly));
   }
 
-  Future<void> _joinFromSystem(
+  /// Joins the accepted call [seq] once the session is connected and the
+  /// server says the call still waits; ends it otherwise.
+  Future<void> _joinOnceKnown(
     CallResources resources,
     String topic,
     int seq, {
@@ -533,7 +669,7 @@ class CallController extends _$CallController {
     final session = _session;
     try {
       if (!await _connected(session, resources) ||
-          !await resources.attach(topic)) {
+          !await resources.ensureAttached(topic)) {
         return;
       }
       final page = await session.history(
@@ -559,8 +695,8 @@ class CallController extends _$CallController {
   }
 
   /// Hangs up call [seq] in [topic], which the user declined on the
-  /// system's screen though this session doesn't hold it. Best effort: the
-  /// server ends an unanswered call by itself.
+  /// system's screen though this session doesn't hold it, or while the link
+  /// was down. Best effort: the server ends an unanswered call by itself.
   Future<void> _hangUpUnheld(String topic, int seq) async {
     final session = _session;
     if (session.status is! Connected) {
@@ -799,6 +935,7 @@ class CallController extends _$CallController {
       }
       return false;
     }
+    _known = (topic: invite.topic, seq: invite.seq);
     final resources = _begin(
       ActiveCall(
         topic: invite.topic,
@@ -812,8 +949,8 @@ class CallController extends _$CallController {
     if (attached) {
       resources.adopt(invite.topic);
     } else {
-      // Accepting waits for it.
-      unawaited(resources.attach(invite.topic));
+      // Accepting waits for it, and hears if it failed.
+      resources.attach(invite.topic).ignore();
     }
     _send(invite.topic, invite.seq, CallEvent.ringing);
     _report(
@@ -886,7 +1023,14 @@ class CallController extends _$CallController {
       return;
     }
     if (notifyPeer) {
-      _notifyPeer(call, CallEvent.hangUp);
+      if (call.seq case final seq?
+          when _session.status is! Connected &&
+              (_resources?.awaitingServer ?? false)) {
+        // The caller still waits, and hears it once the link is back.
+        unawaited(_hangUpUnheld(call.topic, seq));
+      } else {
+        _notifyPeer(call, CallEvent.hangUp);
+      }
     }
     if (call.seq case final seq?) {
       final missed = call.stage == CallStage.incoming && !notifyPeer;

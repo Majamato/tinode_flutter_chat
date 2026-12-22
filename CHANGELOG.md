@@ -4,6 +4,12 @@
   with credentials made for the signed-in user, added to the server's list. Asked for when a call is
   placed or accepted, never while it only rings. If it fails or takes more than 3 seconds, the call
   goes on with the server's list. `IceServer` is exported.
+- **Fix:** a call placed while the device was offline never rang, even if the link came back while the
+  caller still waited. It now rings once the reconnect's catch-up brings it, unless it was answered or
+  ended meanwhile.
+- **Fix:** a ringing call ended with "You're offline" when the device's link dropped for a moment, e.g.
+  as it moved from mobile data to Wi-Fi. It now goes on ringing, and can be accepted or declined
+  meanwhile. Once connected again it stops only if the server says it ended or was answered.
 - **Fix:** a chat could show only its newest messages, e.g. a call that came after others were
   missed offline, with no way to see the rest: too short to scroll, it never loaded them. It now
   loads older messages until they fill the screen, as soon as there is a link.

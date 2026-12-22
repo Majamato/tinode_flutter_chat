@@ -593,7 +593,8 @@ What the user does with a ringing call. Declining is a hang-up before the call w
 **Invite check**
 How a call reaches a chat this session isn't attached to: `pres msg` on `me` makes the call
 controller attach that chat and read the new message; if it starts a call nobody answered yet, it
-rings and keeps the chat attached. *In code:* `CallController`, `CallInvite.findIn`.
+rings and keeps the chat attached. A recent call that a catch-up brings gets one too: it may still
+wait. *In code:* `CallController`, `CallInvite.findIn`.
 
 **Host's ICE servers**
 ICE servers the host gives for one call, besides the Tinode server's: usually a TURN server with

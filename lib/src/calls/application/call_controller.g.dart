@@ -15,13 +15,19 @@ part of 'call_controller.dart';
 /// The call's topic stays attached for the whole call, whatever screen is
 /// open. Incoming calls arrive as a call message in an attached chat, or,
 /// for other chats, as `pres msg` on `me`, after which an *invite check*
-/// attaches the chat and reads the new message.
+/// attaches the chat and reads the new message. The server repeats neither
+/// after a reconnect, so a recent call that a catch-up brings gets an invite
+/// check too: it rings if it still waits.
 ///
 /// Each call is reported to the phone's own call screens ([SystemCalls]),
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
 /// connected, if the call still waits.
+///
+/// A call goes on ringing through a dropped link, and can be accepted or
+/// declined meanwhile: once connected again, the server tells whether it
+/// still waits.
 
 @ProviderFor(CallController)
 final callControllerProvider = CallControllerProvider._();
@@ -33,13 +39,19 @@ final callControllerProvider = CallControllerProvider._();
 /// The call's topic stays attached for the whole call, whatever screen is
 /// open. Incoming calls arrive as a call message in an attached chat, or,
 /// for other chats, as `pres msg` on `me`, after which an *invite check*
-/// attaches the chat and reads the new message.
+/// attaches the chat and reads the new message. The server repeats neither
+/// after a reconnect, so a recent call that a catch-up brings gets an invite
+/// check too: it rings if it still waits.
 ///
 /// Each call is reported to the phone's own call screens ([SystemCalls]),
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
 /// connected, if the call still waits.
+///
+/// A call goes on ringing through a dropped link, and can be accepted or
+/// declined meanwhile: once connected again, the server tells whether it
+/// still waits.
 final class CallControllerProvider
     extends $NotifierProvider<CallController, ActiveCall?> {
   /// The call of this device: places calls, rings for incoming ones, and
@@ -49,13 +61,19 @@ final class CallControllerProvider
   /// The call's topic stays attached for the whole call, whatever screen is
   /// open. Incoming calls arrive as a call message in an attached chat, or,
   /// for other chats, as `pres msg` on `me`, after which an *invite check*
-  /// attaches the chat and reads the new message.
+  /// attaches the chat and reads the new message. The server repeats neither
+  /// after a reconnect, so a recent call that a catch-up brings gets an invite
+  /// check too: it rings if it still waits.
   ///
   /// Each call is reported to the phone's own call screens ([SystemCalls]),
   /// and what the user does there comes back here. A call accepted there
   /// that this session doesn't hold, e.g. rung by a push while the app was
   /// closed, is *accepted from the system*: it joins once the session is
   /// connected, if the call still waits.
+  ///
+  /// A call goes on ringing through a dropped link, and can be accepted or
+  /// declined meanwhile: once connected again, the server tells whether it
+  /// still waits.
   CallControllerProvider._()
     : super(
         from: null,
@@ -83,7 +101,7 @@ final class CallControllerProvider
   }
 }
 
-String _$callControllerHash() => r'64c0def7222dbc479106b96a67db057fb56263ed';
+String _$callControllerHash() => r'370ef2933c2ec8a3e07610cb88e06a32a7c5c5e9';
 
 /// The call of this device: places calls, rings for incoming ones, and
 /// drives the WebRTC link through [CallMedia] as the peer's call events
@@ -92,13 +110,19 @@ String _$callControllerHash() => r'64c0def7222dbc479106b96a67db057fb56263ed';
 /// The call's topic stays attached for the whole call, whatever screen is
 /// open. Incoming calls arrive as a call message in an attached chat, or,
 /// for other chats, as `pres msg` on `me`, after which an *invite check*
-/// attaches the chat and reads the new message.
+/// attaches the chat and reads the new message. The server repeats neither
+/// after a reconnect, so a recent call that a catch-up brings gets an invite
+/// check too: it rings if it still waits.
 ///
 /// Each call is reported to the phone's own call screens ([SystemCalls]),
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
 /// connected, if the call still waits.
+///
+/// A call goes on ringing through a dropped link, and can be accepted or
+/// declined meanwhile: once connected again, the server tells whether it
+/// still waits.
 
 abstract class _$CallController extends $Notifier<ActiveCall?> {
   ActiveCall? build();
