@@ -682,7 +682,9 @@ during a call doesn't end the call.
 11. The app always says where a call plays, since the device's own choice differs (Android starts
     on the loudspeaker) and outlives the call. A voice call follows its speaker button from the
     moment the microphone opens: off means headphones, else the earpiece. A video call uses
-    headphones, else the loudspeaker, from the caller's first sound, and again once it connects.
+    headphones, else the loudspeaker, from the caller's first sound, and again once it connects. On
+    iOS a call mixes with other apps (`iosCallAudio`): one that doesn't is silenced by an app that
+    starts to play, and `flutter_webrtc`'s own speaker functions turn mixing off.
 12. *The caller's sounds* (`CallTones`, `JustAudioCallTones`): `CallTone.of` turns the call into
     `trying` (`calling`), `ringing` or silence, and each new state is passed on. Nothing plays before
     `placed` completes (`CallResources.mayPlayTones`). They play as call audio, so they follow the

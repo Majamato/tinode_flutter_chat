@@ -1,5 +1,7 @@
 ## Unreleased
 
+- **Fix:** on iOS, music that another app started during a call, e.g. as Bluetooth headphones were put on,
+  silenced the call until the app was opened again. The call now goes on, with the music quieter behind it.
 - **New:** the caller hears one sound while the app tries to reach the other phone, and another once it
   rings. They play where the call does, and stop when it is answered or ends.
 - **Fix:** with the app closed, `TinodeCalls.handlePush` now tells the caller that the phone rings, given

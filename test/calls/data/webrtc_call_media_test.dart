@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/calls/data/webrtc_call_media.dart';
 
@@ -88,6 +89,16 @@ void main() {
 
       expect(methods, containsAll(['trackDispose', 'streamDispose']));
     });
+  });
+
+  test('on iOS a call mixes with other apps, loud or not', () {
+    const defaultToSpeaker = webrtc.AppleAudioCategoryOption.defaultToSpeaker;
+    for (final loud in [true, false]) {
+      final options = iosCallAudio(loud: loud).appleAudioCategoryOptions!;
+
+      expect(options, contains(webrtc.AppleAudioCategoryOption.mixWithOthers));
+      expect(options.contains(defaultToSpeaker), loud);
+    }
   });
 
   test('passes the ICE servers on in the shape WebRTC takes', () {

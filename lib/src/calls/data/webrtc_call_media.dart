@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
@@ -19,6 +20,27 @@ Map<String, Object?> iceConfiguration(List<IceServer> servers) => {
   ],
   'sdpSemantics': 'unified-plan',
 };
+
+/// How a call shares the phone's audio on iOS, [loud] when it plays on the
+/// loudspeaker unless there are headphones.
+///
+/// It mixes with other apps and makes them quieter. An app that starts to
+/// play interrupts a call that doesn't mix, and iOS may never say that it's
+/// done, so the call would stay silent. The plugin's own speaker functions
+/// don't mix.
+webrtc.AppleAudioConfiguration iosCallAudio({required bool loud}) =>
+    webrtc.AppleAudioConfiguration(
+      appleAudioCategory: webrtc.AppleAudioCategory.playAndRecord,
+      appleAudioCategoryOptions: {
+        webrtc.AppleAudioCategoryOption.mixWithOthers,
+        webrtc.AppleAudioCategoryOption.duckOthers,
+        webrtc.AppleAudioCategoryOption.allowBluetooth,
+        webrtc.AppleAudioCategoryOption.allowBluetoothA2DP,
+        webrtc.AppleAudioCategoryOption.allowAirPlay,
+        if (loud) webrtc.AppleAudioCategoryOption.defaultToSpeaker,
+      },
+      appleAudioMode: webrtc.AppleAudioMode.voiceChat,
+    );
 
 /// [CallMedia] backed by the `flutter_webrtc` plugin.
 final class WebRtcCallMedia implements CallMedia {
@@ -125,13 +147,26 @@ final class WebRtcCallMedia implements CallMedia {
   }
 
   @override
-  Future<void> setSpeakerOn({required bool on}) =>
-      webrtc.Helper.setSpeakerphoneOn(on);
+  Future<void> setSpeakerOn({required bool on}) => Platform.isIOS
+      ? _playOnIos(loud: on, overHeadphones: on)
+      : webrtc.Helper.setSpeakerphoneOn(on);
 
   /// The plugin's name only says Bluetooth, but wired headphones count too.
   @override
-  Future<void> useSpeakerUnlessHeadphones() =>
-      webrtc.Helper.setSpeakerphoneOnButPreferBluetooth();
+  Future<void> useSpeakerUnlessHeadphones() => Platform.isIOS
+      ? _playOnIos(loud: true, overHeadphones: false)
+      : webrtc.Helper.setSpeakerphoneOnButPreferBluetooth();
+
+  Future<void> _playOnIos({
+    required bool loud,
+    required bool overHeadphones,
+  }) async {
+    await webrtc.Helper.setAppleAudioConfiguration(iosCallAudio(loud: loud));
+    // `Speaker` forces the loudspeaker; any other name stops forcing it.
+    await webrtc.Helper.selectAudioOutput(
+      overHeadphones ? 'Speaker' : 'default',
+    );
+  }
 
   @override
   Future<void> close() async {
