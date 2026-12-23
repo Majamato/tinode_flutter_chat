@@ -13,6 +13,7 @@ environment:
   flutter: ">=3.44.0"
 
 dependencies:
+  audio_session: ^0.2.4
   camerawesome: ^2.5.0
   clock: ^1.1.1
   collection: ^1.19.0
@@ -23,7 +24,13 @@ dependencies:
   file_picker: ^13.1.0
   flutter:
     sdk: flutter
-  flutter_callkit_incoming: ^3.1.6
+  # TODO: back to `^3.x` on pub.dev once the plugin shows an incoming call
+  # without a broadcast to itself. The fork's branch
+  # android-show-incoming-directly does.
+  flutter_callkit_incoming:
+    git:
+      url: https://github.com/Majamato/flutter_callkit_incoming.git
+      ref: e4642deb9370888ca5f4ea76df42ca8076c79386
   flutter_image_compress: ^2.5.1
   flutter_riverpod: 3.1.0
   flutter_webrtc: ^1.6.2
@@ -64,3 +71,7 @@ dev_dependencies:
   riverpod_generator: 4.0.0+1
   very_good_analysis: 10.1.0
   video_player_platform_interface: ^6.9.0
+
+flutter:
+  assets:
+    - assets/sounds/

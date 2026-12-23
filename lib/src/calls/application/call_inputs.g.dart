@@ -62,6 +62,52 @@ final class CallMediaFactoryProvider
 
 String _$callMediaFactoryHash() => r'9f3f6a1c2db8e474dad2d777011ef8648da0b8b7';
 
+/// How the caller's sounds play; tests override it with a fake.
+
+@ProviderFor(callTones)
+final callTonesProvider = CallTonesProvider._();
+
+/// How the caller's sounds play; tests override it with a fake.
+
+final class CallTonesProvider
+    extends $FunctionalProvider<CallTones, CallTones, CallTones>
+    with $Provider<CallTones> {
+  /// How the caller's sounds play; tests override it with a fake.
+  CallTonesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'callTonesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$callTonesHash();
+
+  @$internal
+  @override
+  $ProviderElement<CallTones> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  CallTones create(Ref ref) {
+    return callTones(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(CallTones value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<CallTones>(value),
+    );
+  }
+}
+
+String _$callTonesHash() => r'5bddf2abacd0466e0edecd7d5d048b61190712d3';
+
 /// Gives the host's own ICE servers for each call; null when it has none.
 /// `createTinodeContainer` overrides it with the host's.
 

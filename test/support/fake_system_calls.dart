@@ -19,6 +19,10 @@ final class FakeSystemCalls implements SystemCalls {
   /// these.
   final ringing = <String>{};
 
+  /// When set, [placed] waits for it: the system hasn't given the call the
+  /// phone's audio yet.
+  Completer<void>? holdPlaced;
+
   final _actions = StreamController<SystemCallAction>.broadcast(sync: true);
 
   void emit(SystemCallAction action) => _actions.add(action);
@@ -40,6 +44,7 @@ final class FakeSystemCalls implements SystemCalls {
   Future<void> placed(SystemCall call) async {
     reported.add(call);
     log.add('placed ${call.topic} ${call.seq} ${call.callerName}');
+    await holdPlaced?.future;
   }
 
   @override

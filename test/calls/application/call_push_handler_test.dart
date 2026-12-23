@@ -110,6 +110,55 @@ void main() {
     );
   });
 
+  group('the caller hears that it rings', () {
+    late List<String> signals;
+
+    Future<void> ring(TinodePush push, {String? token = 'tok'}) => withClock(
+      Clock.fixed(epoch),
+      () => handleCallPush(
+        push,
+        config: testConfig,
+        token: token,
+        systemCalls: system,
+        storeOpener: opener,
+        signalRinging: (credentials, topic, seq) async => signals.add(
+          '${system.log.last} | ${credentials.token} $topic $seq',
+        ),
+      ),
+    );
+
+    setUp(() => signals = []);
+
+    test('once it does', () async {
+      await ring(callPush(4));
+
+      expect(signals, ['ring usrBob 4 video Bob 30s | tok usrBob 4']);
+    });
+
+    test('not without a token', () async {
+      await ring(callPush(4), token: null);
+
+      expect(system.log, hasLength(1));
+      expect(signals, isEmpty);
+    });
+
+    test('not for a push that only stops the ringing', () async {
+      await ring(callPush(4));
+      signals.clear();
+
+      await ring(callPush(5, state: 'missed', replaces: ':4'));
+
+      expect(signals, isEmpty);
+    });
+
+    test('not for a call that does not ring', () async {
+      await ring(callPush(4, sentAt: epoch.subtract(callPushLifetime)));
+
+      expect(system.log, isEmpty);
+      expect(signals, isEmpty);
+    });
+  });
+
   test('a call sent too long ago does not ring', () async {
     expect(await handle(callPush(4), now: epoch.add(callPushLifetime)), isTrue);
     expect(system.log, isEmpty);

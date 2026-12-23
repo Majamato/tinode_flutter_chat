@@ -13,6 +13,7 @@ import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_invite.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/call_tones.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
@@ -75,6 +76,7 @@ class CallController extends _$CallController {
   late CallMediaFactory _mediaFactory;
   late HostIceServers? _hostIceServers;
   late SystemCalls _systemCalls;
+  late CallTones _tones;
   late TinodeChatFeatures _features;
   late BuildLifetime _lifetime;
 
@@ -101,12 +103,14 @@ class CallController extends _$CallController {
     _mediaFactory = ref.watch(callMediaFactoryProvider);
     _hostIceServers = ref.watch(hostIceServersProvider);
     _systemCalls = ref.watch(systemCallsProvider);
+    _tones = ref.watch(callTonesProvider);
     _features = ref.watch(tinodeChatFeaturesProvider);
     listenSelf((_, call) {
       _latest = call;
       ref
           .read(backgroundPolicyProvider.notifier)
           .keepOpen(inCall: call != null && !call.isOver);
+      _playTone(call);
     });
     if (session == null || me == null) {
       return null;
@@ -143,6 +147,7 @@ class CallController extends _$CallController {
         }
       }
       _release();
+      _tones.play(null);
       _checking.clear();
     });
     unawaited(_joinAcceptedAtStart());
@@ -183,8 +188,9 @@ class CallController extends _$CallController {
         return;
       }
       _update((c) => c.copyWith(seq: published.seq, stage: CallStage.calling));
-      _report(
-        (s) => s.placed(
+      unawaited(
+        _place(
+          resources,
           SystemCall(
             topic: topic,
             seq: published.seq,
@@ -201,6 +207,24 @@ class CallController extends _$CallController {
       }
     }
   }
+
+  /// Reports the placed [call] to the system's screens. Once they gave it the
+  /// phone's audio, or failed to, the caller hears how it goes.
+  Future<void> _place(CallResources resources, SystemCall call) async {
+    await _tryReport((s) => s.placed(call));
+    if (resources.isReleased) {
+      return;
+    }
+    resources.mayPlayTones = true;
+    if (!call.audioOnly) {
+      _playVideoAloud();
+    }
+    _playTone(state);
+  }
+
+  /// Plays the sound that goes with [call], or stops it.
+  void _playTone(ActiveCall? call) =>
+      _tones.play(_resources?.mayPlayTones ?? false ? CallTone.of(call) : null);
 
   /// Takes the ringing call. Opens the microphone (and camera), then tells
   /// the caller, who answers with its WebRTC offer.
@@ -749,8 +773,11 @@ class CallController extends _$CallController {
 
   /// Reports a step of a call to the system's call screens. A failure there
   /// leaves the call to the app's own screens.
-  void _report(Future<void> Function(SystemCalls calls) step) {
-    unawaited(
+  void _report(Future<void> Function(SystemCalls calls) step) =>
+      unawaited(_tryReport(step));
+
+  /// [_report], completing once the step is done or failed.
+  Future<void> _tryReport(Future<void> Function(SystemCalls calls) step) =>
       step(_systemCalls).then(
         (_) {},
         onError: (Object e, StackTrace stackTrace) => log(
@@ -759,9 +786,7 @@ class CallController extends _$CallController {
           error: e,
           stackTrace: stackTrace,
         ),
-      ),
-    );
-  }
+      );
 
   /// The chat's name as the chat list shows it, for the system's screens;
   /// a list nobody shows isn't loaded for it.

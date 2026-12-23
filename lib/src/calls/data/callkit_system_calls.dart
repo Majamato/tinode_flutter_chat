@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_callkit_incoming/entities/entities.dart' as callkit;
@@ -15,6 +16,10 @@ SystemCalls deviceSystemCalls(SystemCallTexts texts) =>
     CallKitSystemCalls.supported
     ? CallKitSystemCalls(texts)
     : const NoSystemCalls();
+
+/// How long an outgoing call waits for CallKit to give it the phone's audio
+/// before it plays sound anyway.
+const _audioTimeout = Duration(seconds: 3);
 
 /// [SystemCalls] backed by the `flutter_callkit_incoming` plugin: CallKit
 /// on iOS; on Android a self-managed Telecom connection, its incoming call
@@ -55,11 +60,15 @@ final class CallKitSystemCalls implements SystemCalls {
   /// carry only the ID.
   final _known = <String, SystemCall>{};
 
+  /// One stream for all who listen: the plugin only serves the last one it
+  /// gave.
+  late final Stream<callkit.CallEvent?> _events =
+      callkit.FlutterCallkitIncoming.onEvent;
+
   @override
-  late final Stream<SystemCallAction> actions = callkit
-      .FlutterCallkitIncoming
-      .onEvent
-      .expand((event) => [?_actionOf(event)]);
+  late final Stream<SystemCallAction> actions = _events.expand(
+    (event) => [?_actionOf(event)],
+  );
 
   @override
   Future<void> ring(SystemCall call, {required Duration ringFor}) async {
@@ -78,7 +87,9 @@ final class CallKitSystemCalls implements SystemCalls {
   @override
   Future<void> placed(SystemCall call) async {
     _known[systemCallId(call.topic, call.seq)] = call;
+    final audioReady = Platform.isIOS ? _audioActivated() : null;
     await callkit.FlutterCallkitIncoming.startCall(_params(call));
+    await audioReady;
   }
 
   @override
@@ -148,6 +159,17 @@ final class CallKitSystemCalls implements SystemCalls {
     for (final params in await callkit.FlutterCallkitIncoming.activeCalls())
       if (params.isAccepted) ?systemCallOf(params),
   ].where((call) => call.direction == CallDirection.incoming).toList();
+
+  /// Completes once CallKit activates the phone's audio, or after
+  /// [_audioTimeout]. Never fails.
+  Future<void> _audioActivated() => _events
+      .firstWhere(
+        (event) =>
+            event is callkit.CallEventActionCallToggleAudioSession &&
+            event.isActive,
+      )
+      .timeout(_audioTimeout)
+      .then((_) {}, onError: (_) {});
 
   Future<callkit.CallKitParams?> _active(String id) async {
     for (final params in await callkit.FlutterCallkitIncoming.activeCalls()) {

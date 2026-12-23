@@ -10,11 +10,13 @@ import 'package:tinode_flutter_chat/src/calls/application/call_push_handler.dart
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/call_tones.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
 
 import '../../support/fake_call_media.dart';
+import '../../support/fake_call_tones.dart';
 import '../../support/fake_system_calls.dart';
 import '../../support/fake_tinode_session.dart';
 import '../../support/fixtures.dart';
@@ -55,6 +57,7 @@ void main() {
   late FakeTinodeSession session;
   late FakeCallMediaFactory media;
   late FakeSystemCalls system;
+  late FakeCallTones tones;
   late ProviderContainer container;
 
   ActiveCall? call() => container.read(callControllerProvider);
@@ -71,6 +74,7 @@ void main() {
             iceServers: iceServers,
             callMedia: media.call,
             systemCalls: system,
+            callTones: tones,
             features: features,
           )
           ..listen(callControllerProvider, (_, _) {});
@@ -80,7 +84,89 @@ void main() {
     session = FakeTinodeSession(chats: [chat(bob, name: 'Bob')]);
     media = FakeCallMediaFactory();
     system = FakeSystemCalls();
+    tones = FakeCallTones();
     await setUpCalls();
+  });
+
+  group('the caller hears', () {
+    Future<void> place({bool audioOnly = true}) async {
+      await controller().start(bob, audioOnly: audioOnly);
+      await settle();
+    }
+
+    test('one sound while the app tries, another once it rings', () async {
+      await place();
+      expect(tones.playing, CallTone.trying);
+
+      session.emitInfo(callInfo(CallEvent.ringing, 1));
+      expect(tones.playing, CallTone.ringing);
+
+      session.emitInfo(callInfo(CallEvent.accept, 1));
+      expect(tones.playing, isNull);
+      await settle();
+      media.last.emitLink(CallLinkState.connected);
+      controller().hangUp();
+      expect(tones.log, [CallTone.trying, CallTone.ringing, null]);
+    });
+
+    test('nothing until the system gave the call its audio', () async {
+      system.holdPlaced = Completer();
+      await place();
+      session.emitInfo(callInfo(CallEvent.ringing, 1));
+      expect(tones.playing, isNull);
+
+      system.holdPlaced!.complete();
+      await settle();
+      expect(tones.playing, CallTone.ringing);
+    });
+
+    test('nothing when the call ends before it got its audio', () async {
+      system.holdPlaced = Completer();
+      await place();
+      controller().hangUp();
+      system.holdPlaced!.complete();
+      await settle();
+
+      expect(tones.log.nonNulls, isEmpty);
+    });
+
+    test('silence after hanging up, a decline or a lost link', () async {
+      final ends = <void Function()>[
+        () => controller().hangUp(),
+        () => session.emitInfo(callInfo(CallEvent.hangUp, call()!.seq!)),
+        () => session.emitStatus(const Disconnected()),
+      ];
+      for (final end in ends) {
+        await place();
+        expect(tones.playing, CallTone.trying);
+        end();
+        expect(tones.playing, isNull);
+      }
+    });
+
+    test('silence once the user is logged out', () async {
+      await place();
+      container.dispose();
+      expect(tones.playing, isNull);
+    });
+
+    test('nothing for a call to the user', () async {
+      session.emitMessage(invite(1));
+      await settle();
+      expect(call()!.stage, CallStage.incoming);
+      await controller().accept();
+
+      expect(tones.log.nonNulls, isEmpty);
+    });
+
+    test(
+      'a video call on the loudspeaker, unless there are headphones',
+      () async {
+        await place(audioOnly: false);
+
+        expect(media.last.log, ['open video', 'speaker unless headphones']);
+      },
+    );
   });
 
   group('an outgoing call', () {

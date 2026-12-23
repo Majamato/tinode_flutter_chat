@@ -562,8 +562,12 @@ Future<void> onBackgroundPush(RemoteMessage message) async {
 - **Accepting** opens the app straight into the call: pass the saved token as
   `TinodeCredentials.token`, as for an offline start, and the call joins once connected.
 - **Declining while the app is closed** hangs up for the caller at once when you pass `token`
-  (Android). The token stays with the ringing call until it ends. Without it, the caller hears it
-  ring until the server's call timeout.
+  (Android). The token stays with the ringing call until it ends. Without it, the caller waits
+  until the server's call timeout.
+- **The caller** hears one sound while the app tries to reach the other phone ("Calling…"), and
+  another once it rings ("Ringing…"). A closed app can only say that it rings when you pass `token`.
+- **A phone that is offline** when the call starts, also in the first moments after a restart, doesn't
+  ring with the app closed, and shows no missed call: Tinode's call pushes aren't kept for later.
 - **While the app is open** the chat rings by itself; leave call pushes from `onMessage` alone.
 - **Permissions:** call `TinodeCalls.requestPermissions()` at a good moment, e.g. after login:
   notifications (Android 13+) and full screen notifications (Android 14+, which opens the

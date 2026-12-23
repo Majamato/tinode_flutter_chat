@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **New:** the caller hears one sound while the app tries to reach the other phone, and another once it
+  rings. They play where the call does, and stop when it is answered or ends.
+- **Fix:** with the app closed, `TinodeCalls.handlePush` now tells the caller that the phone rings, given
+  a `token`. The caller saw "Calling…" until the call was answered.
+- **Fix:** on a busy Android phone, a call to a closed app could show nothing and end as missed. The call
+  screen now shows at once (our fork of `flutter_callkit_incoming`).
 - **New:** `TinodeChat.iceServers`: the host's own ICE servers for each call, e.g. a TURN server
   with credentials made for the signed-in user, added to the server's list. Asked for when a call is
   placed or accepted, never while it only rings. If it fails or takes more than 3 seconds, the call

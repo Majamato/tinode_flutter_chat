@@ -6,6 +6,7 @@ import 'package:riverpod/riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/app/application/tinode_container.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_controller.dart';
+import 'package:tinode_flutter_chat/src/calls/data/background_call_event.dart';
 import 'package:tinode_flutter_chat/src/calls/data/background_hang_up.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
@@ -22,6 +23,7 @@ import 'package:tinode_flutter_chat/src/session/data/client_tinode_session.dart'
 import 'package:tinode_flutter_chat/src/session/domain/tinode_credentials.dart';
 
 import '../support/fake_call_media.dart';
+import '../support/fake_call_tones.dart';
 import 'offline_test.dart' show SeverableConnector;
 
 // Runs against ../tinode-tests, which must have ICE servers configured
@@ -47,6 +49,7 @@ final class User {
       config: config,
       credentials: TinodeCredentials.password(name, '${name}123'),
       callMedia: media.call,
+      callTones: FakeCallTones(),
       storeOpener: MemoryChatStoreOpener(),
       connector: connector == null
           ? null
@@ -211,6 +214,36 @@ void main() {
           alice.container.read(chatMessageProvider(bob.id, seq))?.call?.state ==
           CallState.declined,
     );
+  });
+
+  test('bob has the app closed: alice hears that his phone rings', () async {
+    final token = bob.container.read(currentLoginProvider)!.token;
+    // Bob's app is gone, so only his push handler can tell her.
+    bob.container.dispose();
+    await alice.calls.start(bob.id, audioOnly: true);
+    final seq = alice.call!.seq!;
+    expect(alice.stage, CallStage.calling);
+
+    await signalRingingFromBackground(
+      ClientTinodeSession.connect,
+      HangUpCredentials(
+        server: config.server,
+        apiKey: config.apiKey,
+        userAgent: config.userAgent,
+        token: token,
+      ),
+      alice.id,
+      seq,
+    );
+
+    await eventually(
+      'alice hears it ring',
+      () => alice.stage == CallStage.ringing,
+    );
+    // The short connection closing doesn't end the call.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(alice.stage, CallStage.ringing);
+    alice.calls.hangUp();
   });
 
   test('bob declines on the lock screen with the app closed', () async {

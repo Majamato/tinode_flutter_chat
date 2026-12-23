@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart'
     as callkit;
 import 'package:tinode_dart_client/tinode_dart_client.dart';
+import 'package:tinode_flutter_chat/src/calls/data/background_call_event.dart';
 import 'package:tinode_flutter_chat/src/calls/data/background_hang_up_entry.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
@@ -39,28 +40,11 @@ Future<void> hangUpFromBackground(
   HangUpCredentials credentials,
   String topic,
   int seq,
-) async {
-  TinodeSession? session;
-  try {
-    await () async {
-      session = await connect(
-        TinodeConfig(
-          server: credentials.server,
-          apiKey: credentials.apiKey,
-          userAgent: credentials.userAgent,
-        ),
-      );
-      await session!.loginToken(credentials.token);
-      session!.sendCallEvent(topic, seq, CallEvent.hangUp);
-    }().timeout(backgroundHangUpTimeout);
-  } on Object catch (e, stackTrace) {
-    log(
-      'Could not hang up the declined call',
-      name: 'tinode_flutter_chat',
-      error: e,
-      stackTrace: stackTrace,
-    );
-  } finally {
-    await session?.close();
-  }
-}
+) => sendCallEventFromBackground(
+  connect,
+  credentials,
+  topic,
+  seq,
+  CallEvent.hangUp,
+  timeout: backgroundHangUpTimeout,
+);

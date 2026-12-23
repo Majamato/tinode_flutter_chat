@@ -101,7 +101,7 @@ final class CallControllerProvider
   }
 }
 
-String _$callControllerHash() => r'370ef2933c2ec8a3e07610cb88e06a32a7c5c5e9';
+String _$callControllerHash() => r'aed6d3533314baf3673256aab6ce19acbb33da21';
 
 /// The call of this device: places calls, rings for incoming ones, and
 /// drives the WebRTC link through [CallMedia] as the peer's call events

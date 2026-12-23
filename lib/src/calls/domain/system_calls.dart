@@ -18,7 +18,8 @@ abstract interface class SystemCalls {
   Future<void> ring(SystemCall call, {required Duration ringFor});
 
   /// An outgoing [call] was placed: the system holds the microphone and
-  /// camera from now on.
+  /// camera from now on. Completes once the call may play sound: on iOS,
+  /// CallKit gives it the phone's audio a moment later.
   Future<void> placed(SystemCall call);
 
   /// The user accepted the incoming [call] in the app rather than on the
@@ -82,8 +83,9 @@ final class SystemCall with ValueObject {
   ];
 }
 
-/// The server and the user's token, with which a call declined on the
-/// system's screen while the app is closed is hung up.
+/// The server and the user's token, with which the caller hears that the
+/// phone rings while the app is closed, and a call declined then on the
+/// system's screen is hung up.
 final class HangUpCredentials with ValueObject {
   const HangUpCredentials({
     required this.server,

@@ -658,7 +658,10 @@ during a call doesn't end the call.
    `connected`, the end → `end` (`missed` when an incoming call stopped ringing without a decline
    here). Its `actions` come back: accept → `accept`, ended → `hangUp`, muted → the microphone.
    The plugin reports the ends this device asked for as if the user had ended them;
-   `CallKitSystemCalls` drops those.
+   `CallKitSystemCalls` drops those. On Android `ring` returns with the call already on screen
+   (our fork of the plugin: upstream sends itself a broadcast, which a busy phone delays until
+   Android has closed an app that a push started). `placed` completes once the call may play sound:
+   on iOS, when CallKit activates the audio.
 9. *Accepted from the system*: an accept for a call this session doesn't hold (`actions`, or
    `SystemCalls.accepted()` when the controller starts, for a call accepted before the app ran)
    begins an incoming call already `connecting` and `acceptedHere`. With
@@ -673,11 +676,18 @@ during a call doesn't end the call.
     accepted here, `missed` with a notification. With the host's token the call carries
     `HangUpCredentials`, and `registerBackgroundHangUp` registers `hangUpDeclined`, which the
     plugin runs in a background isolate on a decline while the app is closed (Android): log in
-    with the token, send `hang-up` (the callee needs no attach for it), close.
+    with the token, send `hang-up` (the callee needs no attach for it), close. The same way, once
+    the call rings, `signalRingingFromBackground` sends `ringing` (within
+    `backgroundRingingTimeout`, 5 s), so the caller knows it although the app is closed.
 11. The app always says where a call plays, since the device's own choice differs (Android starts
     on the loudspeaker) and outlives the call. A voice call follows its speaker button from the
     moment the microphone opens: off means headphones, else the earpiece. A video call uses
-    headphones, else the loudspeaker, once it connects.
+    headphones, else the loudspeaker, from the caller's first sound, and again once it connects.
+12. *The caller's sounds* (`CallTones`, `JustAudioCallTones`): `CallTone.of` turns the call into
+    `trying` (`calling`), `ringing` or silence, and each new state is passed on. Nothing plays before
+    `placed` completes (`CallResources.mayPlayTones`). They play as call audio, so they follow the
+    speaker button, and the player leaves the audio session to the call. The files are made by
+    `tool/make_call_tones.dart`.
 
 **Push fetch** (`TinodeMessages.handlePush`, `handleMessagePush`), in the host's background
 handler, after `TinodeCalls.handlePush`, and for the pushes that arrive on screen, as Tinode's own

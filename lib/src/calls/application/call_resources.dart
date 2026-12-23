@@ -43,6 +43,10 @@ final class CallResources {
   /// end it.
   bool awaitingServer = false;
 
+  /// The call may play the caller's sounds: the system gave it the phone's
+  /// audio.
+  bool mayPlayTones = false;
+
   /// Null until [useMedia], and again after [release].
   CallMedia? get media => _media;
 

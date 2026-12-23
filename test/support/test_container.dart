@@ -7,6 +7,7 @@ import 'package:tinode_flutter_chat/src/attachments/data/file_opener.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/media_compressor.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/memory_file_store.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/call_tones.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/push/data/port_names.dart';
@@ -20,6 +21,7 @@ import 'package:tinode_flutter_chat/src/voice/domain/voice_speed_storage.dart';
 
 import 'fake_attachment_picker.dart';
 import 'fake_call_media.dart';
+import 'fake_call_tones.dart';
 import 'fake_media_compressor.dart';
 import 'fake_network_monitor.dart';
 import 'fake_system_calls.dart';
@@ -40,7 +42,8 @@ final testConfig = TinodeConfig(
 /// by default a fresh one in memory, and files in [fileStoreOpener], also
 /// in memory. Opened files go to [fileOpener], by default one that opens
 /// nothing. Calls get fake media unless [callMedia] says otherwise, and
-/// fake system call screens unless [systemCalls] does. Voice messages
+/// fake system call screens and sounds unless [systemCalls] and [callTones]
+/// do. Voice messages
 /// record and play with fakes unless [voiceRecorder] and [voicePlayer]
 /// say otherwise, at a speed kept in memory unless [voiceSpeedStorage] is
 /// given.
@@ -56,6 +59,7 @@ ProviderContainer createTestContainer({
   HostIceServers? iceServers,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
+  CallTones? callTones,
   VoiceRecorderFactory? voiceRecorder,
   VoicePlayerFactory? voicePlayer,
   VoiceSpeedStorage? voiceSpeedStorage,
@@ -81,6 +85,7 @@ ProviderContainer createTestContainer({
     iceServers: iceServers,
     callMedia: callMedia ?? FakeCallMedia.new,
     systemCalls: systemCalls ?? FakeSystemCalls(),
+    callTones: callTones ?? FakeCallTones(),
     voiceRecorder: voiceRecorder ?? FakeVoiceRecorder.new,
     voicePlayer: voicePlayer ?? FakeVoicePlayer.new,
     voiceSpeedStorage: voiceSpeedStorage ?? MemoryVoiceSpeedStorage(),
@@ -99,6 +104,7 @@ Future<ProviderContainer> loggedInContainer(
   HostIceServers? iceServers,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
+  CallTones? callTones,
   MemoryFileStoreOpener? fileStoreOpener,
   FileOpener? fileOpener,
   AttachmentPicker? attachmentPicker,
@@ -115,6 +121,7 @@ Future<ProviderContainer> loggedInContainer(
     iceServers: iceServers,
     callMedia: callMedia,
     systemCalls: systemCalls,
+    callTones: callTones,
     fileStoreOpener: fileStoreOpener,
     fileOpener: fileOpener,
     attachmentPicker: attachmentPicker,

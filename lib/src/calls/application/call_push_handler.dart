@@ -16,6 +16,11 @@ const callPushLifetime = Duration(seconds: 30);
 /// call rings without it.
 const callerNameTimeout = Duration(seconds: 2);
 
+/// Tells the caller of call [seq] in [topic] that it rings here. Never
+/// fails.
+typedef RingingSignal =
+    Future<void> Function(HangUpCredentials credentials, String topic, int seq);
+
 /// Acts on a [push] that arrived while the app is in the background or
 /// closed: a new call rings on the system's call screen, and a call's later
 /// state stops the ringing (another device took it, or it is over).
@@ -23,7 +28,8 @@ const callerNameTimeout = Duration(seconds: 2);
 /// The caller's name comes from the cache of the user who last logged in to
 /// [config]'s server. With [token], declining on the system's screen
 /// reaches the caller even while the app is closed: [registerHangUp] sets
-/// that up. A new call of a kind [features] turns off doesn't ring.
+/// that up. With it too, [signalRinging] tells the caller once the call
+/// rings here. A new call of a kind [features] turns off doesn't ring.
 ///
 /// Returns whether [push] was about a call. Call pushes are `silent`, so
 /// none of them is a notification to show.
@@ -34,6 +40,7 @@ Future<bool> handleCallPush(
   required ChatStoreOpener storeOpener,
   String? token,
   Future<void> Function()? registerHangUp,
+  RingingSignal? signalRinging,
   TinodeChatFeatures features = const TinodeChatFeatures(),
 }) async {
   if (push is! MessagePush) {
@@ -71,7 +78,15 @@ Future<bool> handleCallPush(
     return true;
   }
   final callerName = await cachedCallerName(storeOpener, config.server, topic);
-  if (token != null) {
+  final credentials = token == null
+      ? null
+      : HangUpCredentials(
+          server: config.server,
+          apiKey: config.apiKey,
+          userAgent: config.userAgent,
+          token: token,
+        );
+  if (credentials != null) {
     await registerHangUp?.call();
   }
   await systemCalls.ring(
@@ -81,17 +96,13 @@ Future<bool> handleCallPush(
       direction: CallDirection.incoming,
       audioOnly: push.audioOnly,
       callerName: callerName,
-      hangUpWith: token == null
-          ? null
-          : HangUpCredentials(
-              server: config.server,
-              apiKey: config.apiKey,
-              userAgent: config.userAgent,
-              token: token,
-            ),
+      hangUpWith: credentials,
     ),
     ringFor: callPushLifetime - (age.isNegative ? Duration.zero : age),
   );
+  if (credentials != null) {
+    await signalRinging?.call(credentials, topic, seq);
+  }
   return true;
 }
 

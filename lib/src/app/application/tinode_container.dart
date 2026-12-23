@@ -9,6 +9,7 @@ import 'package:tinode_flutter_chat/src/attachments/data/media_compressor.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/tinode_attachment_limits.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_inputs.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/call_tones.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_call_texts.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/offline/application/offline_inputs.dart';
@@ -48,6 +49,7 @@ ProviderContainer createTinodeContainer({
   HostIceServers? iceServers,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
+  CallTones? callTones,
   SystemCallTexts? systemCallTexts,
   VoiceRecorderFactory? voiceRecorder,
   VoicePlayerFactory? voicePlayer,
@@ -72,6 +74,7 @@ ProviderContainer createTinodeContainer({
     ?_override(iceServers, hostIceServersProvider.overrideWithValue),
     ?_override(callMedia, callMediaFactoryProvider.overrideWithValue),
     ?_override(systemCalls, systemCallsProvider.overrideWithValue),
+    ?_override(callTones, callTonesProvider.overrideWithValue),
     ?_override(systemCallTexts, systemCallTextsProvider.overrideWithValue),
     ?_override(voiceRecorder, voiceRecorderFactoryProvider.overrideWithValue),
     ?_override(voicePlayer, voicePlayerFactoryProvider.overrideWithValue),
