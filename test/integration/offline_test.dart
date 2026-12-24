@@ -25,6 +25,7 @@ import 'package:tinode_flutter_chat/src/session/domain/tinode_credentials.dart';
 import 'package:web_socket/web_socket.dart';
 
 import '../support/fake_call_media.dart';
+import '../support/fake_call_tones.dart';
 import '../support/fake_system_calls.dart';
 import 'happy_path_test.dart' show eventually;
 
@@ -90,6 +91,7 @@ Future<(ProviderContainer, String)> loginAs(
     storeOpener: MemoryChatStoreOpener(),
     callMedia: FakeCallMedia.new,
     systemCalls: FakeSystemCalls(),
+    callTones: FakeCallTones(),
     connector: connector == null
         ? null
         : (config) async => ClientTinodeSession(
