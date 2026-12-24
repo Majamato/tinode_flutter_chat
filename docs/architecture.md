@@ -746,7 +746,8 @@ apps do on a push:
 
 1. The reveal waits for the chat to load. If the message is older than the loaded ones, one
    `olderPage` loads back to it, from the cache or the server, at most `maxRevealSpan` (3000)
-   messages.
+   messages. If the chat starts over from a newer page meanwhile, that page is dropped, as it
+   would hide the messages between the two, and it loads back again from there.
 2. It ends `shown` or `unavailable` (deleted, or offline and not cached), and clears after
    `revealHighlight` (2 s).
 3. `MessageList` (a `SuperListView`, whose `ListController` can jump to an item of any height)

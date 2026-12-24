@@ -156,12 +156,7 @@ class ChatController extends _$ChatController {
     }
 
     final lifetime = _lifetime;
-    // Once the chat started over from a newer page, this one would hide the
-    // messages between the two.
-    bool isStale() {
-      final first = state.firstSeq;
-      return !lifetime.isActive || first == null || first > before;
-    }
+    bool isStale() => !lifetime.isActive || _startedOverSince(before);
 
     _olderMissed = false;
     state = state.withLoadingOlder(loading: true);
@@ -351,6 +346,14 @@ class ChatController extends _$ChatController {
     return state.restartedWith(messages).ready(hasOlder: hasOlder);
   }
 
+  /// The chat started over from a newer page since [first] was its first
+  /// message: a page from before [first] would hide the messages between the
+  /// two.
+  bool _startedOverSince(int first) {
+    final now = state.firstSeq;
+    return now == null || now > first;
+  }
+
   /// Takes the peer's last seen from the direct chat's description: the
   /// list's may be older, since a sync "if modified since" leaves it out.
   /// Nothing is asked while the host turns presence off.
@@ -383,12 +386,17 @@ class ChatController extends _$ChatController {
     final lifetime = _lifetime;
     _revealing = true;
     try {
-      final first = state.firstSeq;
-      if (!state.bySeq.containsKey(seq) &&
-          first != null &&
-          seq < first &&
-          state.hasOlder &&
-          first - seq <= maxRevealSpan) {
+      // Again from its new first message each time the chat starts over
+      // meanwhile, unless another message was asked for.
+      while (state.reveal == reveal) {
+        final first = state.firstSeq;
+        if (state.bySeq.containsKey(seq) ||
+            first == null ||
+            seq >= first ||
+            !state.hasOlder ||
+            first - seq > maxRevealSpan) {
+          break;
+        }
         final page = await _session.olderPage(
           topic,
           before: first,
@@ -397,12 +405,16 @@ class ChatController extends _$ChatController {
         if (!lifetime.isActive) {
           return;
         }
+        if (_startedOverSince(first)) {
+          continue;
+        }
         state = state
             .withMessages(page.messages.map(_toMessage))
             .withLoadingOlder(
               loading: state.loadingOlder,
               hasOlder: !page.reachedStart,
             );
+        break;
       }
     } on Object {
       // Not loaded: it shows as unavailable.

@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **Fix:** opening an old message from the search could hide others: if more than a page of new ones
+  arrived while it loaded, those between the old ones and the new didn't show until the chat was opened
+  again. The chat now loads back to the message from where it starts by then.
 - **Fix:** on iOS, music that another app started during a call, e.g. as Bluetooth headphones were put on,
   silenced the call until the app was opened again. The call now goes on, with the music quieter behind it.
 - **New:** the caller hears one sound while the app tries to reach the other phone, and another once it
