@@ -2,7 +2,7 @@
 
 The Tinode words (session, topic, subscription, attach, chat list, member, peer, profile, seq,
 read and received markers, access mode…) are defined in the client's glossary:
-[`../tinode_dart_client/docs/glossary.md`](../../tinode_dart_client/docs/glossary.md). Use those
+[`../tinode_dart_client/doc/glossary.md`](../../tinode_dart_client/doc/glossary.md). Use those
 terms here too, with the same "avoid" rules:
 
 - **Chat list**, not "contacts": groups and channels are in it too.
