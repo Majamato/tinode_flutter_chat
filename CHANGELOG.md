@@ -1,5 +1,14 @@
 ## Unreleased
 
+- **New:** a call that an iPhone rings by itself, for one of Apple's call pushes (PushKit), is taken over by the
+  chat, also in an app that was closed: it connects, tells the caller that the phone rings, and stops if the call is
+  over or was answered elsewhere. An answer or a decline from before the chat ran counts too. The host needs a server
+  that sends those pushes: see "Calls on a closed iPhone" in the README.
+- **New:** `TinodeChat.onCallerNames`: the names of the user's 1:1 chats, for a phone that has to ring before the
+  chat runs.
+- **Behaviour change:** an app that iOS starts in the background, for a push, no longer connects until it is shown
+  or a call needs it. It showed the user online.
+- **Fix:** muting a call on CallKit's screen didn't mute it in the app.
 - **Fix:** a call that was over before the phone could ring for it, e.g. as it was offline, left no trace
   until the app was opened. `TinodeCalls.handlePush` now leaves a missed call notification, with the new
   `TinodeChatStrings.missedCall`: the push doesn't tell whether the call had video.

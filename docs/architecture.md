@@ -92,12 +92,13 @@ lib/
       domain/                     ActiveCall, CallInvite, CallFailure, the CallMedia and
                                   SystemCalls interfaces, SystemCall, SystemCallTexts,
                                   CallHistory, CallHistoryEntry, CallWindow, CallMatches,
-                                  CallSearchState
+                                  CallSearchState, CallerNames
       data/                       WebRtcCallMedia (flutter_webrtc), CallKitSystemCalls
                                   (flutter_callkit_incoming), NoSystemCalls, systemCallId, the
                                   background hang-up
       application/                CallController, CallResources, CallMinimized, callsAvailable,
-                                  callMediaFactory, systemCalls, handleCallPush,
+                                  callMediaFactory, systemCalls, SystemCallInbox,
+                                  handleCallPush, callerNames,
                                   CallHistoryController, CallSearchController, CallLogReader
       presentation/               call layer, ringing, voice and video call screens, call bar,
                                   backdrop, avatar rings, round call buttons, systemCallTextsOf;
@@ -302,6 +303,11 @@ failed     ── reconnect() ────────────► connecting
   also probes a socket that stayed open but may have died while the phone slept. A push doesn't
   resume it (see **Push fetch**); `holdOpen` only keeps a session open past its grace while it
   fetches one. The policy's state says whether the app is on screen.
+- **Started in the background:** iOS starts a closed app for a push. Flutter then gets no lifecycle
+  state, so `TinodeChat` takes only a resumed app for one on screen (`startsOnScreen`), and
+  `SessionController` waits to open anything until the app is shown or a call wakes it
+  (`BackgroundPolicy.mayConnect`). No frame is drawn there: what must run without a screen, like
+  `CallController`, is listened to by `TinodeChat` itself.
 - **Network hints:** `NetworkMonitor` (data, over `connectivity_plus`: OS callbacks, no polling)
   reports network changes to `NetworkPolicy`. After 1 s of quiet (`networkSettle`) it probes a
   connected socket with a 4 s deadline, or retries at once while reconnecting with a network up.
@@ -669,6 +675,13 @@ during a call doesn't end the call.
    connected it attaches, checks the call with `CallInvite.findIn`, and joins like an accept, or
    ends when the call is over. A decline there for a call this session doesn't hold wakes the
    session and hangs up.
+   *Rung by the phone* (`SystemCallRinging`, iOS only): the host's PushKit code shows a call before
+   the chat knows it. It begins `incoming` with `awaitingServer` set, as a ringing call whose link
+   dropped, so the same check tells the caller it rings, or ends it. One that ended here already
+   stops at once: its push came late.
+   `SystemCallInbox` stands between `actions` and the controller. It listens from the start, and
+   while there is no session it keeps what happens, in order, for as long as a call rings, and
+   wakes the connection.
 10. *Call pushes* (`TinodeCalls.handlePush`, `handleCallPush`), in the host's background handler,
     with no container: a `started` push less than `callPushLifetime` (30 s) old rings on the
     system call screen, named from the cache of the server's last user (`ChatStore.chat`,

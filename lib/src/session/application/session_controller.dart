@@ -11,6 +11,7 @@ import 'package:tinode_flutter_chat/src/offline/data/cached_tinode_session.dart'
 import 'package:tinode_flutter_chat/src/offline/data/call_log.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
+import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/application/credentials_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_state.dart';
@@ -32,6 +33,9 @@ const pushTokenClearTimeout = Duration(seconds: 3);
 /// that user's cache at once and lets the client connect in the background,
 /// so the chats show even offline.
 ///
+/// In an app that starts in the background nothing opens until the
+/// [BackgroundPolicy] allows it: the state stays loading.
+///
 /// The client reconnects by itself after a drop, so the state stays
 /// logged in meanwhile. Only a final disconnect ends it: a refused token
 /// goes back to the login screen, anything else to a
@@ -51,6 +55,15 @@ class SessionController extends _$SessionController {
     final filesOpener = ref.watch(fileStoreOpenerProvider);
     final open = _open = _OpenSession();
     ref.onDispose(() => unawaited(open.close()));
+
+    final background = ref.read(backgroundPolicyProvider.notifier);
+    if (!background.connects()) {
+      await background.mayConnect();
+      if (!lifetime.isActive) {
+        // A newer build waits too, and opens the only session.
+        return Completer<SessionState>().future;
+      }
+    }
 
     final credentials = ref.read(credentialsControllerProvider);
     if (credentials case TokenCredentials(:final token)) {

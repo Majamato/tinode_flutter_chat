@@ -163,6 +163,54 @@ final class TinodeChatFeaturesProvider
 String _$tinodeChatFeaturesHash() =>
     r'76b48e9c382208753d30450ca9ed6220bc2f07e1';
 
+/// Whether the app is on screen when the chat starts; `createTinodeContainer`
+/// overrides it. iOS also starts an app in the background, for a push.
+
+@ProviderFor(startsOnScreen)
+final startsOnScreenProvider = StartsOnScreenProvider._();
+
+/// Whether the app is on screen when the chat starts; `createTinodeContainer`
+/// overrides it. iOS also starts an app in the background, for a push.
+
+final class StartsOnScreenProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the app is on screen when the chat starts; `createTinodeContainer`
+  /// overrides it. iOS also starts an app in the background, for a push.
+  StartsOnScreenProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'startsOnScreenProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$startsOnScreenHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return startsOnScreen(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$startsOnScreenHash() => r'329b4950ff4de820c9c995fb048ba8ac5a8b923e';
+
 /// How sessions are opened; tests override it with a fake.
 
 @ProviderFor(sessionConnector)

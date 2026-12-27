@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ import 'test_container.dart';
 
 /// Pumps a [TinodeChat] in a `MaterialApp`, connected to [session], or
 /// through [connector], for a test that needs another link after a logout.
+/// Without [onScreen] an iPhone started it in the background.
 Future<void> pumpTinodeChat(
   WidgetTester tester,
   FakeTinodeSession session, {
@@ -48,6 +50,7 @@ Future<void> pumpTinodeChat(
   VoiceSpeedStorage? voiceSpeedStorage,
   VoidCallback? onLoggedOut,
   ValueChanged<String>? onChatRead,
+  ValueChanged<Map<String, String>>? onCallerNames,
   TinodeChatController? controller,
   TinodeChatFeatures features = const TinodeChatFeatures(),
   TinodeConfig? config,
@@ -62,8 +65,12 @@ Future<void> pumpTinodeChat(
   TinodeAppearance? appearance,
   Widget? appearanceExtra,
   bool reduceMotion = true,
+  bool onScreen = true,
   Locale? locale,
 }) async {
+  if (onScreen && defaultTargetPlatform == TargetPlatform.iOS) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
@@ -100,6 +107,7 @@ Future<void> pumpTinodeChat(
         onLoggedIn: onLoggedIn,
         onLoggedOut: onLoggedOut,
         onChatRead: onChatRead,
+        onCallerNames: onCallerNames,
         controller: controller,
         features: features,
         pushToken: pushToken,

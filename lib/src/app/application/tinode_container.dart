@@ -55,6 +55,7 @@ ProviderContainer createTinodeContainer({
   VoicePlayerFactory? voicePlayer,
   VoiceSpeedStorage? voiceSpeedStorage,
   PortNames? portNames,
+  bool? startsOnScreen,
 }) => ProviderContainer(
   overrides: [
     tinodeConfigProvider.overrideWithValue(config),
@@ -80,6 +81,7 @@ ProviderContainer createTinodeContainer({
     ?_override(voicePlayer, voicePlayerFactoryProvider.overrideWithValue),
     ?_override(voiceSpeedStorage, voiceSpeedStorageProvider.overrideWithValue),
     ?_override(portNames, pushPortNamesProvider.overrideWithValue),
+    ?_override(startsOnScreen, startsOnScreenProvider.overrideWithValue),
   ],
   retry: (_, _) => null,
 );

@@ -22,6 +22,11 @@ TinodeCredentials? initialCredentials(Ref ref) => null;
 @Riverpod(keepAlive: true)
 TinodeChatFeatures tinodeChatFeatures(Ref ref) => const TinodeChatFeatures();
 
+/// Whether the app is on screen when the chat starts; `createTinodeContainer`
+/// overrides it. iOS also starts an app in the background, for a push.
+@Riverpod(keepAlive: true)
+bool startsOnScreen(Ref ref) => true;
+
 /// How sessions are opened; tests override it with a fake.
 @Riverpod(keepAlive: true)
 SessionConnector sessionConnector(Ref ref) => ClientTinodeSession.connect;

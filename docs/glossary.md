@@ -655,6 +655,11 @@ while the app was closed or its session suspended. It shows as connecting at onc
 session to connect, and joins if the call still waits, or ends. *In code:*
 `CallController` (`_acceptFromSystem`), `SystemCalls.accepted`, `CallResources.awaitingServer`.
 
+**Rung by the phone**
+A call the system call screen rings for before the chat knows it: on iOS the host shows it for one of
+Apple's call pushes (PushKit), even with the app closed. The chat takes it over once connected.
+*In code:* `SystemCallRinging`, `CallController` (`_ringFromSystem`), `SystemCallInbox`.
+
 **Call push**
 A push about a call: `webrtc: started` for one that rings, later states as replacements of the call
 message. Always `silent`. The host hands it to `TinodeCalls.handlePush` from its background

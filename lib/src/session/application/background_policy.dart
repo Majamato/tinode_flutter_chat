@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
+import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 
 part 'background_policy.g.dart';
@@ -18,6 +19,9 @@ const backgroundGrace = Duration(seconds: 15);
 ///
 /// An open session stays open while [holdOpen] works. A suspended one isn't
 /// opened for a push (see `PushRelay`): that would show the user online.
+///
+/// Nor does an app that starts in the background connect before it is shown
+/// or a call needs it: [mayConnect].
 @Riverpod(keepAlive: true)
 class BackgroundPolicy extends _$BackgroundPolicy {
   Timer? _suspend;
@@ -30,6 +34,15 @@ class BackgroundPolicy extends _$BackgroundPolicy {
   /// [holdOpen] ends.
   var _suspendAfterWork = false;
 
+  final _mayConnect = Completer<void>();
+
+  /// Completes once a session may open: at once on screen, and in the
+  /// background when a call needs it.
+  Future<void> mayConnect() => _mayConnect.future;
+
+  /// Whether [mayConnect] completed.
+  bool connects() => _mayConnect.isCompleted;
+
   /// Whether a call runs, as the call controller last said with
   /// [keepOpen].
   bool inCall() => _inCall;
@@ -37,7 +50,11 @@ class BackgroundPolicy extends _$BackgroundPolicy {
   @override
   bool build() {
     ref.onDispose(() => _suspend?.cancel());
-    return true;
+    final onScreen = ref.watch(startsOnScreenProvider);
+    if (onScreen) {
+      _allowConnecting();
+    }
+    return onScreen;
   }
 
   void hidden() {
@@ -49,6 +66,7 @@ class BackgroundPolicy extends _$BackgroundPolicy {
   /// Resuming also probes a socket that stayed open but may have died.
   void shown() {
     state = true;
+    _allowConnecting();
     _suspend?.cancel();
     _suspend = null;
     _suspendAfterWork = false;
@@ -68,8 +86,9 @@ class BackgroundPolicy extends _$BackgroundPolicy {
     }
   }
 
-  /// Opens a session suspended in the background for a moment, to hang up a
-  /// call declined on the lock screen; the grace starts over.
+  /// Opens the session for a moment in the background, for a call on the
+  /// phone's own screen: one that rings there, or was declined there. The
+  /// grace starts over.
   void wake() {
     _open();
     if (!state && !_inCall) {
@@ -93,7 +112,14 @@ class BackgroundPolicy extends _$BackgroundPolicy {
     }
   }
 
+  void _allowConnecting() {
+    if (!_mayConnect.isCompleted) {
+      _mayConnect.complete();
+    }
+  }
+
   void _open() {
+    _allowConnecting();
     _suspendAfterWork = false;
     if (_session case final session? when session.status is Suspended) {
       session.resume();

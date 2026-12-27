@@ -65,6 +65,7 @@ ProviderContainer createTestContainer({
   VoiceSpeedStorage? voiceSpeedStorage,
   TinodeChatFeatures features = const TinodeChatFeatures(),
   PortNames? portNames,
+  bool? startsOnScreen,
 }) {
   final container = createTinodeContainer(
     config: testConfig,
@@ -90,6 +91,7 @@ ProviderContainer createTestContainer({
     voicePlayer: voicePlayer ?? FakeVoicePlayer.new,
     voiceSpeedStorage: voiceSpeedStorage ?? MemoryVoiceSpeedStorage(),
     portNames: portNames,
+    startsOnScreen: startsOnScreen,
   );
   addTearDown(container.dispose);
   return container;

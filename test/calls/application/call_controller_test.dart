@@ -13,7 +13,9 @@ import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_tones.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
 import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
+import 'package:tinode_flutter_chat/src/session/domain/tinode_credentials.dart';
 
 import '../../support/fake_call_media.dart';
 import '../../support/fake_call_tones.dart';
@@ -1304,6 +1306,184 @@ void main() {
       await settle();
       expect(system.log.last, 'end usrCarol 7');
       expect(call()!.topic, bob);
+    });
+  });
+
+  group('a call the phone rings by itself, for a call push', () {
+    const ringing = SystemCallRinging(topic: bob, seq: 4, audioOnly: true);
+
+    Future<void> settled() async {
+      for (var i = 0; i < 4; i++) {
+        await settle();
+      }
+    }
+
+    test('is taken over, and the caller hears it rings', () async {
+      session.histories[bob] = [invite(4, audioOnly: true)];
+      system.emit(ringing);
+      expect(call()!.stage, CallStage.incoming);
+      expect(call()!.audioOnly, isTrue);
+      await settled();
+
+      expect(session.calls.last, 'call usrBob 4 ringing');
+      // The phone rings already.
+      expect(system.log, isEmpty);
+
+      system.emit(
+        const SystemCallAccepted(topic: bob, seq: 4, audioOnly: true),
+      );
+      await settled();
+      expect(session.calls.last, 'call usrBob 4 accept');
+    });
+
+    test('opens a suspended session, and waits for it', () async {
+      session
+        ..histories[bob] = [invite(4, audioOnly: true)]
+        ..emitStatus(const Suspended());
+      system.emit(ringing);
+      await settled();
+      expect(session.calls.last, 'resume');
+
+      session.emitStatus(const Connected());
+      await settled();
+      expect(session.calls.last, 'call usrBob 4 ringing');
+    });
+
+    test('stops, as missed, when it is over', () async {
+      session.histories[bob] = [
+        invite(4, audioOnly: true),
+        update(5, 4, CallState.missed),
+      ];
+      system.emit(ringing);
+      await settled();
+
+      expect(call()!.stage, CallStage.ended);
+      expect(system.log.last, 'end usrBob 4 missed');
+      expect(session.attachCount(bob), 0);
+    });
+
+    test('stops when another device took it, and is not hung up', () async {
+      session.histories[bob] = [
+        invite(4, audioOnly: true),
+        update(5, 4, CallState.accepted),
+      ];
+      system.emit(ringing);
+      await settled();
+
+      expect(call(), isNull);
+      expect(system.log.last, 'end usrBob 4');
+      expect(session.calls, isNot(contains('call usrBob 4 hangUp')));
+    });
+
+    test('is the one the app rings for already', () async {
+      session.emitMessage(invite(4, audioOnly: true));
+      await settle();
+      final before = List.of(session.calls);
+
+      system.emit(ringing);
+      await settled();
+      expect(call()!.stage, CallStage.incoming);
+      expect(session.calls, before);
+      expect(system.ringing, hasLength(1));
+    });
+
+    test('stops at once if it was declined here before its push', () async {
+      session.emitMessage(invite(4, audioOnly: true));
+      await settle();
+      controller().decline();
+      await settle();
+      system.ringing.add('$bob 4');
+
+      system.emit(ringing);
+      await settled();
+      expect(call()!.isOver, isTrue);
+      expect(system.log.last, 'stopRinging usrBob 4');
+    });
+
+    test('while in another is declined', () async {
+      await controller().start(carol, audioOnly: true);
+      system.emit(ringing);
+      await settled();
+
+      expect(session.calls.last, 'call usrBob 4 hangUp');
+      expect(system.log.last, 'end usrBob 4');
+      expect(call()!.topic, carol);
+    });
+
+    test('of a kind the host turned off stops, undeclined', () async {
+      session = FakeTinodeSession(chats: [chat(bob, name: 'Bob')]);
+      system = FakeSystemCalls();
+      await setUpCalls(features: const TinodeChatFeatures(voiceCalls: false));
+      system.ringing.add('$bob 4');
+      system.emit(ringing);
+      await settled();
+
+      expect(call(), isNull);
+      expect(system.log.last, 'stopRinging usrBob 4');
+      expect(session.calls, isNot(contains('call usrBob 4 hangUp')));
+    });
+
+    group('in an app that was closed', () {
+      setUp(() async {
+        session = FakeTinodeSession(
+          chats: [chat(bob, name: 'Bob')],
+          histories: {
+            bob: [invite(4, audioOnly: true)],
+          },
+        );
+        system = FakeSystemCalls();
+        container =
+            createTestContainer(
+                connector: connectTo(session),
+                credentials: TinodeCredentials.token(session.token),
+                callMedia: media.call,
+                systemCalls: system,
+                callTones: tones,
+                startsOnScreen: false,
+              )
+              ..listen(sessionControllerProvider, (_, _) {})
+              ..listen(callControllerProvider, (_, _) {});
+        await settled();
+        expect(session.calls, isEmpty);
+      });
+
+      test('connects for it', () async {
+        system.emit(ringing);
+        await settled();
+        expect(call()!.stage, CallStage.incoming);
+        expect(session.calls.last, 'call usrBob 4 ringing');
+      });
+
+      test('and answered at once, joins once', () async {
+        // The phone lists it as accepted too.
+        system
+          ..acceptedCalls.add(
+            const SystemCall(
+              topic: bob,
+              seq: 4,
+              direction: CallDirection.incoming,
+              audioOnly: true,
+            ),
+          )
+          ..emit(ringing)
+          ..emit(const SystemCallAccepted(topic: bob, seq: 4, audioOnly: true));
+        await settled();
+        expect(call()!.stage, CallStage.connecting);
+        expect(
+          session.calls.where((c) => c == 'call usrBob 4 accept'),
+          hasLength(1),
+        );
+      });
+
+      test('and declined at once, tells the caller', () async {
+        system
+          ..emit(ringing)
+          ..emit(const SystemCallEnded(topic: bob, seq: 4));
+        await settled();
+        expect(call()!.isOver, isTrue);
+        expect(session.calls, contains('call usrBob 4 hangUp'));
+        expect(session.calls, isNot(contains('call usrBob 4 accept')));
+      });
     });
   });
 }

@@ -615,10 +615,23 @@ import flutter_callkit_incoming
 
 `UIBackgroundModes` needs `audio` (above) and, for call pushes, `remote-notification`.
 
-**What iOS can't do:** Tinode sends no VoIP (PushKit) pushes, only a regular background push for
-a call. iOS may hold those back, and never wakes an app the user swiped away, so on iOS a call
-rings from a push only while the app is suspended in the background. Calls in the app, and in the
-background while the session is open, always ring through CallKit.
+**Calls on a closed iPhone:** Tinode sends no VoIP (PushKit) pushes, only a regular background push
+for a call. iOS may hold those back, and never wakes an app the user swiped away, so with Tinode alone
+a call rings from a push only while the app is suspended in the background. Calls in the app, and in
+the background while the session is open, always ring through CallKit.
+
+A server of yours can send the VoIP pushes instead (Tinode's `tnpg` push handler hands them over).
+Then the host app does this in Swift, and the chat takes the call over:
+
+- Start Flutter with the app, not with its window: a call push opens none. Register the plugins in
+  `application(_:didFinishLaunchingWithOptions:)`.
+- Take the push with `PKPushRegistry`, and show the call at once with the plugin's
+  `showCallkitIncoming(_:fromPushKit:completion:)`, or iOS ends the app.
+- Give it the ID the chat gives it: a version 5 style UUID from the SHA-1 of
+  `tinode_flutter_chat/call/<topic>/<seq>` (`lib/src/calls/data/system_call_id.dart`).
+- Put `topic`, `seq` (a number), `audioOnly`, `outgoing` (false) and, if known, `callerName` in its `extra`.
+- Name the caller from what `TinodeChat.onCallerNames` gave you while the chat ran. Forget it in
+  `onLoggedOut`.
 
 **Turning it off:** `TinodeChatFeatures(systemCalls: false)` keeps calls inside the app, e.g.
 for the App Store in China, which doesn't allow CallKit. Leave out the AppDelegate's
@@ -646,8 +659,8 @@ where it needs the protocol:
    out, `TinodePush` to read pushes, `openChat` for tapped notifications).
 6. ~~**Background calls**~~: done (CallKit and a self-managed Telecom connection, ringing from a
    push with `TinodeCalls.handlePush`, a foreground service for the microphone and camera on
-   Android). On iOS a call rings from a push only while the app is suspended: Tinode sends no
-   VoIP pushes. Later still: switching between voice and video during a call.
+   Android). With the app closed an iPhone rings only for VoIP pushes, which Tinode doesn't send but
+   a server of the host's can. Later still: switching between voice and video during a call.
 7. ~~**Message search and cache upkeep**~~: done (search a chat's cached messages and jump to a
    result; prune each chat to its newest messages and the file cache to a size, both set with
    `TinodeCacheLimits`).

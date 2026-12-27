@@ -3,6 +3,7 @@ import 'package:riverpod/riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
+import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
 import 'package:tinode_flutter_chat/src/session/application/credentials_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_state.dart';
@@ -458,6 +459,56 @@ void main() {
         SessionPhase.of(container.read(sessionControllerProvider)),
         SessionPhase.failed,
       );
+    });
+  });
+
+  group('an app that starts in the background', () {
+    late ProviderContainer container;
+
+    BackgroundPolicy policy() =>
+        container.read(backgroundPolicyProvider.notifier);
+
+    Future<void> start() async {
+      container = createTestContainer(
+        connector: connectTo(session),
+        credentials: TinodeCredentials.token(session.token),
+        startsOnScreen: false,
+      )..listen(sessionControllerProvider, (_, _) {});
+      await settle();
+    }
+
+    test('connects once it is shown', () async {
+      await start();
+      expect(container.read(sessionControllerProvider).isLoading, isTrue);
+      expect(session.config, isNull);
+
+      policy().shown();
+      expect(
+        await container.read(sessionControllerProvider.future),
+        isA<SessionLoggedIn>(),
+      );
+    });
+
+    test('connects for a call', () async {
+      await start();
+      policy().wake();
+      expect(
+        await container.read(sessionControllerProvider.future),
+        isA<SessionLoggedIn>(),
+      );
+      expect(container.read(backgroundPolicyProvider), isFalse);
+    });
+
+    test('opens one session, also when started over meanwhile', () async {
+      await start();
+      container.read(sessionControllerProvider.notifier).reconnect();
+      await settle();
+
+      policy().shown();
+      await container.read(sessionControllerProvider.future);
+      await settle();
+      expect(session.calls.where((c) => c == 'loginToken'), hasLength(1));
+      expect(session.isClosed, isFalse);
     });
   });
 }

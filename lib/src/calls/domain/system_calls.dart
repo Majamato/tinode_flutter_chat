@@ -10,7 +10,7 @@ import 'package:tinode_flutter_chat/src/shared/domain/value_object.dart';
 /// A call is named by its chat and the seq of its call message, so a call
 /// rung from a push and the same call rung by the app are one call.
 abstract interface class SystemCalls {
-  /// What the user did on the system's screens.
+  /// What happens on the system's screens, mostly what the user does there.
   Stream<SystemCallAction> get actions;
 
   /// Rings for an incoming [call] for at most [ringFor]. A call that rings
@@ -109,12 +109,27 @@ final class HangUpCredentials with ValueObject {
   List<Object?> get props => [server, apiKey, userAgent, token];
 }
 
-/// What the user did with a call on the system's screens.
+/// What happened to a call on the system's screens.
 sealed class SystemCallAction with ValueObject {
   const SystemCallAction({required this.topic, required this.seq});
 
   final String topic;
   final int seq;
+}
+
+/// The phone rings for a call by itself, before the app knew of it: iOS does
+/// for a call push (PushKit), even with the app closed.
+final class SystemCallRinging extends SystemCallAction {
+  const SystemCallRinging({
+    required super.topic,
+    required super.seq,
+    required this.audioOnly,
+  });
+
+  final bool audioOnly;
+
+  @override
+  List<Object?> get props => [topic, seq, audioOnly];
 }
 
 /// The user accepted the incoming call.

@@ -9,6 +9,7 @@ import 'package:tinode_flutter_chat/src/calls/application/call_ice_servers.dart'
 import 'package:tinode_flutter_chat/src/calls/application/call_inputs.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_push_handler.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_resources.dart';
+import 'package:tinode_flutter_chat/src/calls/application/system_call_inbox.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/active_call.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_failure.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_invite.dart';
@@ -64,7 +65,9 @@ const _inviteCheckPageSize = 16;
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
-/// connected, if the call still waits.
+/// connected, if the call still waits. One the phone rings for by itself, as
+/// iOS does for a call push, is taken over the same way: it opens the
+/// connection, and rings on if the server says it still waits.
 ///
 /// A call goes on ringing through a dropped link, and can be accepted or
 /// declined meanwhile: once connected again, the server tells whether it
@@ -91,6 +94,9 @@ class CallController extends _$CallController {
   /// was answered or declined on the system's screen, or was checked.
   ({String topic, int seq})? _known;
 
+  /// The last call that ended here. Its push may come late, and ring again.
+  ({String topic, int seq})? _over;
+
   /// The latest state, for `onDispose`, where reading `state` is not
   /// allowed.
   ActiveCall? _latest;
@@ -105,6 +111,7 @@ class CallController extends _$CallController {
     _systemCalls = ref.watch(systemCallsProvider);
     _tones = ref.watch(callTonesProvider);
     _features = ref.watch(tinodeChatFeaturesProvider);
+    final inbox = ref.watch(systemCallInboxProvider);
     listenSelf((_, call) {
       _latest = call;
       ref
@@ -117,7 +124,7 @@ class CallController extends _$CallController {
     }
     _session = session;
     _me = me;
-    _known = null;
+    _known = _over = null;
 
     final subscriptions = [
       session.messages.listen(_onMessage),
@@ -131,10 +138,12 @@ class CallController extends _$CallController {
           .where((topic) => TopicKind.of(topic) == TopicKind.direct)
           .listen((topic) => unawaited(_checkWaiting(session, topic))),
       session.statusChanges.listen(_onStatus),
-      _systemCalls.actions.listen(_onSystemAction),
     ];
 
+    final leaveInbox = inbox.take(_onSystemAction);
+
     ref.onDispose(() {
+      leaveInbox();
       for (final s in subscriptions) {
         unawaited(s.cancel());
       }
@@ -619,6 +628,10 @@ class CallController extends _$CallController {
         call.topic == action.topic &&
         call.seq == action.seq;
     switch (action) {
+      case SystemCallRinging() when held:
+        break; // Rung by the app itself.
+      case SystemCallRinging(:final topic, :final seq, :final audioOnly):
+        _ringFromSystem(topic, seq, audioOnly: audioOnly);
       case SystemCallAccepted() when held:
         unawaited(_accept(inApp: false));
       case SystemCallAccepted(:final topic, :final seq, :final audioOnly):
@@ -626,7 +639,7 @@ class CallController extends _$CallController {
       case SystemCallEnded() when held:
         hangUp();
       case SystemCallEnded(:final topic, :final seq):
-        _known = (topic: topic, seq: seq);
+        _over = _known = (topic: topic, seq: seq);
         // Rung by a push while this session was away: tell the caller.
         unawaited(_hangUpUnheld(topic, seq));
       case SystemCallMuted(:final muted) when held && muted == call.micOn:
@@ -649,8 +662,58 @@ class CallController extends _$CallController {
       return;
     }
     for (final call in calls) {
-      _acceptFromSystem(call.topic, call.seq, audioOnly: call.audioOnly);
+      _onSystemAction(
+        SystemCallAccepted(
+          topic: call.topic,
+          seq: call.seq,
+          audioOnly: call.audioOnly,
+        ),
+      );
     }
+  }
+
+  /// The phone rings for call [seq] in [topic], which this session didn't
+  /// know. It is like one whose link dropped while it rang: once connected
+  /// the server tells whether it still waits, and the caller hears it rings.
+  void _ringFromSystem(String topic, int seq, {required bool audioOnly}) {
+    if (_isBusy(topic, seq)) {
+      return;
+    }
+    if (_over == (topic: topic, seq: seq) ||
+        !_features.allowsCall(audioOnly: audioOnly)) {
+      _report((s) => s.stopRinging(topic, seq));
+      return;
+    }
+    _known = (topic: topic, seq: seq);
+    final resources = _begin(
+      ActiveCall(
+        topic: topic,
+        direction: CallDirection.incoming,
+        audioOnly: audioOnly,
+        stage: CallStage.incoming,
+        seq: seq,
+        cameraOn: !audioOnly,
+      ),
+    )..awaitingServer = true;
+    _startSetupTimer(resources);
+    if (_session.status is Connected) {
+      unawaited(_ringOn(resources, topic, seq));
+    }
+  }
+
+  /// Whether a call runs already. Another one than [seq] in [topic] is
+  /// declined for it.
+  bool _isBusy(String topic, int seq) {
+    final call = state;
+    if (call == null || call.isOver) {
+      return false;
+    }
+    if (call.topic != topic || call.seq != seq) {
+      // Hanging up declines it.
+      _send(topic, seq, CallEvent.hangUp);
+      _report((s) => s.end(topic, seq));
+    }
+    return true;
   }
 
   /// The user accepted call [seq] in [topic] on the system's screen, and
@@ -658,12 +721,7 @@ class CallController extends _$CallController {
   /// joins once the session is connected and the call is found still
   /// waiting, and ends otherwise.
   void _acceptFromSystem(String topic, int seq, {required bool audioOnly}) {
-    if (state case final call? when !call.isOver) {
-      if (call.topic != topic || call.seq != seq) {
-        // Busy: hanging up declines the other call.
-        _send(topic, seq, CallEvent.hangUp);
-        _report((s) => s.end(topic, seq));
-      }
+    if (_isBusy(topic, seq)) {
       return;
     }
     _known = (topic: topic, seq: seq);
@@ -1060,6 +1118,7 @@ class CallController extends _$CallController {
     if (call.seq case final seq?) {
       final missed = call.stage == CallStage.incoming && !notifyPeer;
       _report((s) => s.end(call.topic, seq, missed: missed));
+      _over = (topic: call.topic, seq: seq);
     }
     _release();
     state = call.copyWith(stage: CallStage.ended, failure: failure);
@@ -1077,6 +1136,7 @@ class CallController extends _$CallController {
   void _dismiss() {
     if (state case ActiveCall(:final topic, :final seq?)) {
       _report((s) => s.end(topic, seq));
+      _over = (topic: topic, seq: seq);
     }
     _release();
     state = null;

@@ -16,6 +16,9 @@ part of 'session_controller.dart';
 /// that user's cache at once and lets the client connect in the background,
 /// so the chats show even offline.
 ///
+/// In an app that starts in the background nothing opens until the
+/// [BackgroundPolicy] allows it: the state stays loading.
+///
 /// The client reconnects by itself after a drop, so the state stays
 /// logged in meanwhile. Only a final disconnect ends it: a refused token
 /// goes back to the login screen, anything else to a
@@ -32,6 +35,9 @@ final sessionControllerProvider = SessionControllerProvider._();
 /// that user's cache at once and lets the client connect in the background,
 /// so the chats show even offline.
 ///
+/// In an app that starts in the background nothing opens until the
+/// [BackgroundPolicy] allows it: the state stays loading.
+///
 /// The client reconnects by itself after a drop, so the state stays
 /// logged in meanwhile. Only a final disconnect ends it: a refused token
 /// goes back to the login screen, anything else to a
@@ -45,6 +51,9 @@ final class SessionControllerProvider
   /// With a token for the user who last logged in to this server, it opens
   /// that user's cache at once and lets the client connect in the background,
   /// so the chats show even offline.
+  ///
+  /// In an app that starts in the background nothing opens until the
+  /// [BackgroundPolicy] allows it: the state stays loading.
   ///
   /// The client reconnects by itself after a drop, so the state stays
   /// logged in meanwhile. Only a final disconnect ends it: a refused token
@@ -69,7 +78,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'967e455b251c334a2aeefbcfef59aa6cbd004ae3';
+String _$sessionControllerHash() => r'7ebe2c0c625638f06074e3af8b54fb7ae75ddc5c';
 
 /// Owns the connection: connects, logs in with the remembered credentials,
 /// opens the user's cache and files and closes it all when rebuilt or
@@ -78,6 +87,9 @@ String _$sessionControllerHash() => r'967e455b251c334a2aeefbcfef59aa6cbd004ae3';
 /// With a token for the user who last logged in to this server, it opens
 /// that user's cache at once and lets the client connect in the background,
 /// so the chats show even offline.
+///
+/// In an app that starts in the background nothing opens until the
+/// [BackgroundPolicy] allows it: the state stays loading.
 ///
 /// The client reconnects by itself after a drop, so the state stays
 /// logged in meanwhile. Only a final disconnect ends it: a refused token

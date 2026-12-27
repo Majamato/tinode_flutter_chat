@@ -30,7 +30,7 @@ dependencies:
   flutter_callkit_incoming:
     git:
       url: https://github.com/Majamato/flutter_callkit_incoming.git
-      ref: e4642deb9370888ca5f4ea76df42ca8076c79386
+      ref: ff058f8a03412cf1f7e9fea644ff42d1ca20f7c4
   flutter_image_compress: ^2.5.1
   flutter_riverpod: 3.1.0
   flutter_webrtc: ^1.6.2

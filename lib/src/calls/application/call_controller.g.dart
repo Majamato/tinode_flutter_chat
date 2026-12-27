@@ -23,7 +23,9 @@ part of 'call_controller.dart';
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
-/// connected, if the call still waits.
+/// connected, if the call still waits. One the phone rings for by itself, as
+/// iOS does for a call push, is taken over the same way: it opens the
+/// connection, and rings on if the server says it still waits.
 ///
 /// A call goes on ringing through a dropped link, and can be accepted or
 /// declined meanwhile: once connected again, the server tells whether it
@@ -47,7 +49,9 @@ final callControllerProvider = CallControllerProvider._();
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
-/// connected, if the call still waits.
+/// connected, if the call still waits. One the phone rings for by itself, as
+/// iOS does for a call push, is taken over the same way: it opens the
+/// connection, and rings on if the server says it still waits.
 ///
 /// A call goes on ringing through a dropped link, and can be accepted or
 /// declined meanwhile: once connected again, the server tells whether it
@@ -69,7 +73,9 @@ final class CallControllerProvider
   /// and what the user does there comes back here. A call accepted there
   /// that this session doesn't hold, e.g. rung by a push while the app was
   /// closed, is *accepted from the system*: it joins once the session is
-  /// connected, if the call still waits.
+  /// connected, if the call still waits. One the phone rings for by itself, as
+  /// iOS does for a call push, is taken over the same way: it opens the
+  /// connection, and rings on if the server says it still waits.
   ///
   /// A call goes on ringing through a dropped link, and can be accepted or
   /// declined meanwhile: once connected again, the server tells whether it
@@ -101,7 +107,7 @@ final class CallControllerProvider
   }
 }
 
-String _$callControllerHash() => r'aed6d3533314baf3673256aab6ce19acbb33da21';
+String _$callControllerHash() => r'4e73b64ca87f00cfc3c13b4b93c7b8d62a2f30ca';
 
 /// The call of this device: places calls, rings for incoming ones, and
 /// drives the WebRTC link through [CallMedia] as the peer's call events
@@ -118,7 +124,9 @@ String _$callControllerHash() => r'aed6d3533314baf3673256aab6ce19acbb33da21';
 /// and what the user does there comes back here. A call accepted there
 /// that this session doesn't hold, e.g. rung by a push while the app was
 /// closed, is *accepted from the system*: it joins once the session is
-/// connected, if the call still waits.
+/// connected, if the call still waits. One the phone rings for by itself, as
+/// iOS does for a call push, is taken over the same way: it opens the
+/// connection, and rings on if the server says it still waits.
 ///
 /// A call goes on ringing through a dropped link, and can be accepted or
 /// declined meanwhile: once connected again, the server tells whether it

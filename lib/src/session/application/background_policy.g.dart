@@ -15,6 +15,9 @@ part of 'background_policy.dart';
 ///
 /// An open session stays open while [holdOpen] works. A suspended one isn't
 /// opened for a push (see `PushRelay`): that would show the user online.
+///
+/// Nor does an app that starts in the background connect before it is shown
+/// or a call needs it: [mayConnect].
 
 @ProviderFor(BackgroundPolicy)
 final backgroundPolicyProvider = BackgroundPolicyProvider._();
@@ -26,6 +29,9 @@ final backgroundPolicyProvider = BackgroundPolicyProvider._();
 ///
 /// An open session stays open while [holdOpen] works. A suspended one isn't
 /// opened for a push (see `PushRelay`): that would show the user online.
+///
+/// Nor does an app that starts in the background connect before it is shown
+/// or a call needs it: [mayConnect].
 final class BackgroundPolicyProvider
     extends $NotifierProvider<BackgroundPolicy, bool> {
   /// Whether the app is on screen. Suspends the session a while after it is
@@ -35,6 +41,9 @@ final class BackgroundPolicyProvider
   ///
   /// An open session stays open while [holdOpen] works. A suspended one isn't
   /// opened for a push (see `PushRelay`): that would show the user online.
+  ///
+  /// Nor does an app that starts in the background connect before it is shown
+  /// or a call needs it: [mayConnect].
   BackgroundPolicyProvider._()
     : super(
         from: null,
@@ -62,7 +71,7 @@ final class BackgroundPolicyProvider
   }
 }
 
-String _$backgroundPolicyHash() => r'6172e4577a290a676f39ec3e210b782bc4500c4a';
+String _$backgroundPolicyHash() => r'a7b809ce712c9f6277e7143d029701bba79c92aa';
 
 /// Whether the app is on screen. Suspends the session a while after it is
 /// hidden and resumes it when it is shown again. During a call the session
@@ -71,6 +80,9 @@ String _$backgroundPolicyHash() => r'6172e4577a290a676f39ec3e210b782bc4500c4a';
 ///
 /// An open session stays open while [holdOpen] works. A suspended one isn't
 /// opened for a push (see `PushRelay`): that would show the user online.
+///
+/// Nor does an app that starts in the background connect before it is shown
+/// or a call needs it: [mayConnect].
 
 abstract class _$BackgroundPolicy extends $Notifier<bool> {
   bool build();

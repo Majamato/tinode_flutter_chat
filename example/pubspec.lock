@@ -338,8 +338,8 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: e4642deb9370888ca5f4ea76df42ca8076c79386
-      resolved-ref: e4642deb9370888ca5f4ea76df42ca8076c79386
+      ref: ff058f8a03412cf1f7e9fea644ff42d1ca20f7c4
+      resolved-ref: ff058f8a03412cf1f7e9fea644ff42d1ca20f7c4
       url: "https://github.com/Majamato/flutter_callkit_incoming.git"
     source: git
     version: "3.1.6"

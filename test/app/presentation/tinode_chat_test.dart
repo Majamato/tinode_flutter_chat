@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/read_only_notice.dart';
 import 'package:tinode_flutter_chat/src/session/presentation/login_screen.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 
 import '../../support/fake_network_monitor.dart';
+import '../../support/fake_system_calls.dart';
 import '../../support/fake_tinode_session.dart';
 import '../../support/fixtures.dart';
 import '../../support/pump_tinode_chat.dart';
@@ -432,6 +434,99 @@ void main() {
       expect(session.calls, isNot(contains('suspend')));
       expect(session.calls, contains('resume'));
     });
+
+    group('an iPhone that started the app there', () {
+      late FakeSystemCalls system;
+
+      setUp(() => system = FakeSystemCalls());
+
+      Future<void> start(WidgetTester tester) => pumpTinodeChat(
+        tester,
+        session,
+        credentials: TinodeCredentials.token(session.token),
+        systemCalls: system,
+        reduceMotion: false,
+        onScreen: false,
+      );
+
+      testWidgets(
+        'connects once the user opens it',
+        (tester) async {
+          await start(tester);
+          expect(session.calls, isEmpty);
+
+          await setLifecycle(tester, show);
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Bob'), findsOneWidget);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'takes a call without drawing a frame, and closes after it',
+        (tester) async {
+          await start(tester);
+          session.histories[bob] = [
+            DataMessage(
+              topic: bob,
+              seq: 9,
+              from: bob,
+              time: DateTime.utc(2026),
+              head: const MessageHead(callState: CallState.started),
+              content: DraftyContent(Drafty.videoCall()),
+            ),
+          ];
+
+          system.emit(
+            const SystemCallRinging(topic: bob, seq: 9, audioOnly: false),
+          );
+          // Lets time pass without a frame.
+          await tester.binding.delayed(const Duration(seconds: 1));
+          expect(session.calls, contains('call usrBob 9 ringing'));
+          expect(session.calls, isNot(contains('attach me')));
+
+          system.emit(const SystemCallEnded(topic: bob, seq: 9));
+          expect(session.calls, contains('call usrBob 9 hangUp'));
+          await tester.binding.delayed(const Duration(seconds: 15));
+          expect(session.calls, contains('suspend'));
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+    });
+  });
+
+  testWidgets('the host hears who may call, and again when it changes', (
+    tester,
+  ) async {
+    final names = <Map<String, String>>[];
+    final controller = TinodeChatController();
+    await pumpTinodeChat(
+      tester,
+      session,
+      controller: controller,
+      credentials: TinodeCredentials.token(session.token),
+      onCallerNames: names.add,
+    );
+    expect(names.last, {bob: 'Bob'});
+    final before = names.length;
+
+    session.chats.add(chat(carol, name: 'Carol', lastSeq: 1));
+    session.emitPresence(
+      const PresMessage(
+        topic: 'me',
+        event: PresenceEvent.message,
+        source: carol,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(names.last, {bob: 'Bob', carol: 'Carol'});
+    expect(names, hasLength(before + 1));
+
+    // The host forgets them then: none may come after.
+    await controller.logOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(names, hasLength(before + 1));
   });
 
   testWidgets('opening a chat tells the host it was read', (tester) async {

@@ -52,16 +52,18 @@ final class CallKitSystemCalls implements SystemCalls {
 
   final SystemCallTexts _texts;
 
+  // These are the isolate's, by system ID. Each push gets its own
+  // [CallKitSystemCalls], and on iOS in the chat's isolate: what one does to
+  // a call, the other must know.
+
   /// Calls this device ended, whose end the plugin reports back as if the
   /// user had ended them.
-  final _endedHere = <String>{};
+  static final _endedHere = <String>{};
 
-  /// The calls reported here, by system ID: events about the microphone
-  /// carry only the ID.
-  final _known = <String, SystemCall>{};
+  /// The calls reported here: events about the microphone carry only the ID.
+  static final _known = <String, SystemCall>{};
 
-  /// The calls that rang from this isolate, by system ID. Static: each push
-  /// gets its own [CallKitSystemCalls].
+  /// The calls that rang.
   static final _rang = <String>{};
 
   /// One stream for all who listen: the plugin only serves the last one it
@@ -206,6 +208,19 @@ final class CallKitSystemCalls implements SystemCalls {
 
   SystemCallAction? _actionOf(callkit.CallEvent? event) {
     switch (event) {
+      // On Android the background isolate, which rang it, sees to the call.
+      case callkit.CallEventActionCallIncoming(:final callKitParams)
+          when Platform.isIOS:
+        if (systemCallOf(callKitParams) case final call?) {
+          final id = systemCallId(call.topic, call.seq);
+          _known.putIfAbsent(id, () => call);
+          _rang.add(id);
+          return SystemCallRinging(
+            topic: call.topic,
+            seq: call.seq,
+            audioOnly: call.audioOnly,
+          );
+        }
       case callkit.CallEventActionCallAccept(:final callKitParams):
         if (systemCallOf(callKitParams) case final call?) {
           return SystemCallAccepted(
@@ -223,7 +238,8 @@ final class CallKitSystemCalls implements SystemCalls {
           return SystemCallEnded(topic: call.topic, seq: call.seq);
         }
       case callkit.CallEventActionCallToggleMute(:final id, :final isMuted):
-        if (_known[id] case final call?) {
+        // iOS writes the ID in capitals.
+        if (_known[id.toLowerCase()] case final call?) {
           return SystemCallMuted(
             topic: call.topic,
             seq: call.seq,

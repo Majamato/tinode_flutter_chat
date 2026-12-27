@@ -16,7 +16,10 @@ import 'package:tinode_flutter_chat/src/attachments/data/file_store.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/gallery_saver.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/media_compressor.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/tinode_attachment_limits.dart';
+import 'package:tinode_flutter_chat/src/calls/application/call_controller.dart';
+import 'package:tinode_flutter_chat/src/calls/application/caller_names.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
+import 'package:tinode_flutter_chat/src/calls/domain/caller_names.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/system_call_texts_of.dart';
 import 'package:tinode_flutter_chat/src/chats/application/read_chats.dart';
@@ -81,6 +84,7 @@ class TinodeChat extends StatefulWidget {
     this.onLoggedIn,
     this.onLoggedOut,
     this.onChatRead,
+    this.onCallerNames,
     this.controller,
     this.pushToken,
     this.iceServers,
@@ -143,6 +147,7 @@ class TinodeChat extends StatefulWidget {
     this.onLoggedIn,
     this.onLoggedOut,
     this.onChatRead,
+    this.onCallerNames,
     this.controller,
     this.pushToken,
     this.iceServers,
@@ -180,6 +185,12 @@ class TinodeChat extends StatefulWidget {
   /// opened it, read it on another device, or it is gone. Take back its
   /// notifications. A chat may come more than once.
   final ValueChanged<String>? onChatRead;
+
+  /// Called with who may call the user: the names of their 1:1 chats by
+  /// topic, whenever they change. For a phone that rings before the chat
+  /// runs, as an iPhone does for Apple's call pushes. Forget them in
+  /// [onLoggedOut].
+  final ValueChanged<Map<String, String>>? onCallerNames;
 
   /// Lets the host act on the chat, e.g. log out from its own settings.
   final TinodeChatController? controller;
@@ -382,18 +393,35 @@ class _TinodeChatState extends State<TinodeChat> {
     voicePlayer: widget.voicePlayer,
     voiceSpeedStorage: widget.voiceSpeedStorage,
     portNames: const IsolatePortNames(),
+    startsOnScreen: _startsOnScreen,
   );
 
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<String>? _readChats;
+  ProviderSubscription<Object?>? _callerNames;
   late final bool _tabBar = widget.tabBar;
+
+  /// iOS also starts an app in the background, for a push. It says so by
+  /// saying nothing: only an app on screen is ever resumed.
+  static bool get _startsOnScreen =>
+      kIsWeb ||
+      defaultTargetPlatform != TargetPlatform.iOS ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  void _shown() => _container.read(backgroundPolicyProvider.notifier).shown();
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
       onHide: () => _container.read(backgroundPolicyProvider.notifier).hidden(),
-      onShow: () => _container.read(backgroundPolicyProvider.notifier).shown(),
+      onShow: _shown,
+      onResume: () {
+        // An app that iOS started in the background isn't "shown" first.
+        if (!_container.read(backgroundPolicyProvider)) {
+          _shown();
+        }
+      },
     );
     _container.read(pushTokenControllerProvider.notifier).set(widget.pushToken);
     _container
@@ -401,6 +429,8 @@ class _TinodeChatState extends State<TinodeChat> {
       // Listened to, so it rebuilds as the token and session change.
       ..listen(pushRegistrationProvider, (_, _) {})
       ..listen(pushRelayProvider, (_, _) {})
+      // Here too, not only by the screens: in the background none is built.
+      ..listen(callControllerProvider, (_, _) {})
       ..listen(
         sessionControllerProvider.select(
           (s) => switch (s) {
@@ -421,6 +451,24 @@ class _TinodeChatState extends State<TinodeChat> {
       });
     if (widget.onChatRead case final onChatRead?) {
       _readChats = _container.read(readChatsProvider).listen(onChatRead);
+    }
+    if (widget.onCallerNames case final onCallerNames?) {
+      _container.listen(backgroundPolicyProvider, fireImmediately: true, (
+        _,
+        onScreen,
+      ) {
+        if (onScreen) {
+          _callerNames ??= _container.listen<CallerNames?>(
+            callerNamesProvider,
+            fireImmediately: true,
+            (_, names) {
+              if (names != null) {
+                onCallerNames(names.byTopic);
+              }
+            },
+          );
+        }
+      });
     }
     widget.controller?._attach(
       logOut: () =>
