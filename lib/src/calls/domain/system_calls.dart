@@ -36,7 +36,13 @@ abstract interface class SystemCalls {
 
   /// Stops the ringing of a call this device hasn't accepted; one it
   /// accepted goes on. A [missed] call leaves a missed call notification.
-  Future<void> stopRinging(String topic, int seq, {bool missed = false});
+  /// Returns whether the call rang here at all, also when the app ended it by
+  /// then: its own notification says more than [missed] could.
+  Future<bool> stopRinging(String topic, int seq, {bool missed = false});
+
+  /// Leaves a missed call notification for a call that never rang here, e.g.
+  /// as the phone was offline meanwhile.
+  Future<void> missed(String topic, int seq, {String? callerName});
 
   /// Shows the microphone as [muted] on the system's call screen.
   Future<void> setMuted(String topic, int seq, {required bool muted});

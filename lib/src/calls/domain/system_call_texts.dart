@@ -13,6 +13,7 @@ final class SystemCallTexts with ValueObject {
     required this.declineCall,
     required this.ongoingCall,
     required this.hangUp,
+    required this.missedCall,
     required this.missedVoiceCall,
     required this.missedVideoCall,
   });
@@ -28,6 +29,7 @@ final class SystemCallTexts with ValueObject {
     declineCall: 'Decline',
     ongoingCall: 'Call in progress',
     hangUp: 'Hang up',
+    missedCall: 'Missed call',
     missedVoiceCall: 'Missed voice call',
     missedVideoCall: 'Missed video call',
   );
@@ -41,6 +43,9 @@ final class SystemCallTexts with ValueObject {
   final String declineCall;
   final String ongoingCall;
   final String hangUp;
+
+  /// When it isn't known whether it had video.
+  final String missedCall;
   final String missedVoiceCall;
   final String missedVideoCall;
 
@@ -55,6 +60,7 @@ final class SystemCallTexts with ValueObject {
     declineCall,
     ongoingCall,
     hangUp,
+    missedCall,
     missedVoiceCall,
     missedVideoCall,
   ];

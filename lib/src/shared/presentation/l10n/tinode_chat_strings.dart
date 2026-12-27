@@ -108,6 +108,7 @@ class TinodeChatStrings {
     this.closeCall = 'Close',
     this.unknownCaller = 'Unknown caller',
     this.ongoingCall = 'Call in progress',
+    this.missedCall = 'Missed call',
     this.missedVoiceCall = 'Missed voice call',
     this.missedVideoCall = 'Missed video call',
     this.logOut = 'Log out',
@@ -390,6 +391,7 @@ class TinodeChatStrings {
     this.closeCall = 'Cerrar',
     this.unknownCaller = 'Desconocido',
     this.ongoingCall = 'Llamada en curso',
+    this.missedCall = 'Llamada perdida',
     this.missedVoiceCall = 'Llamada de voz perdida',
     this.missedVideoCall = 'Videollamada perdida',
     this.logOut = 'Cerrar sesión',
@@ -677,6 +679,7 @@ class TinodeChatStrings {
     this.closeCall = 'Fermer',
     this.unknownCaller = 'Appelant inconnu',
     this.ongoingCall = 'Appel en cours',
+    this.missedCall = 'Appel manqué',
     this.missedVoiceCall = 'Appel vocal manqué',
     this.missedVideoCall = 'Appel vidéo manqué',
     this.logOut = 'Se déconnecter',
@@ -1091,6 +1094,10 @@ class TinodeChatStrings {
 
   /// The phone's notification while a call goes on.
   final String ongoingCall;
+
+  /// The phone's notification for a call that ended before it could ring
+  /// here: its push doesn't tell whether it had video.
+  final String missedCall;
 
   /// The phone's notification, and the chat list's preview, for a voice
   /// call the user didn't answer.

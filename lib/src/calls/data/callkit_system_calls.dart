@@ -60,6 +60,10 @@ final class CallKitSystemCalls implements SystemCalls {
   /// carry only the ID.
   final _known = <String, SystemCall>{};
 
+  /// The calls that rang from this isolate, by system ID. Static: each push
+  /// gets its own [CallKitSystemCalls].
+  static final _rang = <String>{};
+
   /// One stream for all who listen: the plugin only serves the last one it
   /// gave.
   late final Stream<callkit.CallEvent?> _events =
@@ -74,6 +78,7 @@ final class CallKitSystemCalls implements SystemCalls {
   Future<void> ring(SystemCall call, {required Duration ringFor}) async {
     final id = systemCallId(call.topic, call.seq);
     _known[id] = call;
+    _rang.add(id);
     if ((await callkit.FlutterCallkitIncoming.activeCalls()).any(
       (c) => c.id == id,
     )) {
@@ -133,11 +138,11 @@ final class CallKitSystemCalls implements SystemCalls {
   }
 
   @override
-  Future<void> stopRinging(String topic, int seq, {bool missed = false}) async {
+  Future<bool> stopRinging(String topic, int seq, {bool missed = false}) async {
     final id = systemCallId(topic, seq);
     final active = await _active(id);
     if (active == null || active.isAccepted) {
-      return;
+      return active != null || _rang.contains(id);
     }
     _known.remove(id);
     _endedHere.add(id);
@@ -145,7 +150,26 @@ final class CallKitSystemCalls implements SystemCalls {
     if (missed) {
       await callkit.FlutterCallkitIncoming.showMissCallNotification(active);
     }
+    return true;
   }
+
+  /// The notification is the call's own, by its ID: one the phone shows
+  /// already is replaced, without a sound on Android.
+  @override
+  Future<void> missed(String topic, int seq, {String? callerName}) =>
+      callkit.FlutterCallkitIncoming.showMissCallNotification(
+        callkit.CallKitParams(
+          id: systemCallId(topic, seq),
+          nameCaller: callerName ?? _texts.unknownCaller,
+          handle: _texts.missedCall,
+          type: 0,
+          missedCallNotification: callkit.NotificationParams(
+            showNotification: true,
+            isShowCallback: false,
+            subtitle: _texts.missedCall,
+          ),
+        ),
+      );
 
   @override
   Future<void> setMuted(String topic, int seq, {required bool muted}) =>

@@ -24,11 +24,14 @@ final class NoSystemCalls implements SystemCalls {
   Future<void> end(String topic, int seq, {bool missed = false}) async {}
 
   @override
-  Future<void> stopRinging(
+  Future<bool> stopRinging(
     String topic,
     int seq, {
     bool missed = false,
-  }) async {}
+  }) async => false;
+
+  @override
+  Future<void> missed(String topic, int seq, {String? callerName}) async {}
 
   @override
   Future<void> setMuted(String topic, int seq, {required bool muted}) async {}

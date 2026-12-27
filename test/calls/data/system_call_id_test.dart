@@ -8,6 +8,10 @@ void main() {
     expect(systemCallId('usrBob', 4), isNot(systemCallId('usrCarol', 4)));
   });
 
+  test('stays the same: iOS apps make it in Swift too, for call pushes', () {
+    expect(systemCallId('usrBob', 4), 'cb90f83b-3fbc-5b5c-ad5f-07d283fa6253');
+  });
+
   test('is a version 5 UUID', () {
     expect(
       systemCallId('usrBob', 4),

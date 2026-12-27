@@ -23,7 +23,9 @@ typedef RingingSignal =
 
 /// Acts on a [push] that arrived while the app is in the background or
 /// closed: a new call rings on the system's call screen, and a call's later
-/// state stops the ringing (another device took it, or it is over).
+/// state stops the ringing (another device took it, or it is over). A missed
+/// call that never rang here, e.g. as the phone was offline, leaves its
+/// notification all the same.
 ///
 /// The caller's name comes from the cache of the user who last logged in to
 /// [config]'s server. With [token], declining on the system's screen
@@ -57,11 +59,17 @@ Future<bool> handleCallPush(
 
   if (push.replacesSeq case final seq?) {
     if (state == CallState.accepted || state.isOver) {
-      await systemCalls.stopRinging(
-        topic,
-        seq,
-        missed: state == CallState.missed,
-      );
+      final missed = state == CallState.missed;
+      final wasHere = await systemCalls.stopRinging(topic, seq, missed: missed);
+      // The caller's own devices hear of it too: there the chat is named after
+      // the other user.
+      if (missed && !wasHere && push.from == topic) {
+        await systemCalls.missed(
+          topic,
+          seq,
+          callerName: await cachedCallerName(storeOpener, config.server, topic),
+        );
+      }
     }
     return true;
   }

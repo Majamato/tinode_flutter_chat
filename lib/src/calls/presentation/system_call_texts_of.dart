@@ -12,6 +12,7 @@ SystemCallTexts systemCallTextsOf(TinodeChatStrings strings) => SystemCallTexts(
   declineCall: strings.declineCall,
   ongoingCall: strings.ongoingCall,
   hangUp: strings.hangUp,
+  missedCall: strings.missedCall,
   missedVoiceCall: strings.missedVoiceCall,
   missedVideoCall: strings.missedVideoCall,
 );

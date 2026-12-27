@@ -64,11 +64,18 @@ final class FakeSystemCalls implements SystemCalls {
   }
 
   @override
-  Future<void> stopRinging(String topic, int seq, {bool missed = false}) async {
-    if (ringing.remove('$topic $seq')) {
+  Future<bool> stopRinging(String topic, int seq, {bool missed = false}) async {
+    final wasRinging = ringing.remove('$topic $seq');
+    if (wasRinging) {
       log.add('stopRinging $topic $seq${missed ? ' missed' : ''}');
     }
+    return wasRinging ||
+        reported.any((call) => call.topic == topic && call.seq == seq);
   }
+
+  @override
+  Future<void> missed(String topic, int seq, {String? callerName}) async =>
+      log.add('missed $topic $seq $callerName');
 
   @override
   Future<void> setMuted(String topic, int seq, {required bool muted}) async =>

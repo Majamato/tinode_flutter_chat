@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **Fix:** a call that was over before the phone could ring for it, e.g. as it was offline, left no trace
+  until the app was opened. `TinodeCalls.handlePush` now leaves a missed call notification, with the new
+  `TinodeChatStrings.missedCall`: the push doesn't tell whether the call had video.
 - **Fix:** opening an old message from the search could hide others: if more than a page of new ones
   arrived while it loaded, those between the old ones and the new didn't show until the chat was opened
   again. The chat now loads back to the message from where it starts by then.

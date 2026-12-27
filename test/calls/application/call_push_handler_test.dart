@@ -16,12 +16,13 @@ TinodePush callPush(
   String state = 'started',
   String? replaces,
   String topic = bob,
+  String from = bob,
   bool audioOnly = false,
   DateTime? sentAt,
 }) => TinodePush.tryParse({
   'what': 'msg',
   'topic': topic,
-  'xfrom': bob,
+  'xfrom': from,
   'seq': '$seq',
   'ts': (sentAt ?? epoch).toIso8601String(),
   'webrtc': state,
@@ -192,7 +193,40 @@ void main() {
 
     await handle(callPush(5, state: 'missed', replaces: ':4'));
 
+    expect(system.log, hasLength(2));
     expect(system.log.last, 'stopRinging usrBob 4 missed');
+  });
+
+  test('one that never rang here is missed too, with its name', () async {
+    await handle(callPush(5, state: 'missed', replaces: ':4'));
+
+    expect(system.log, ['missed usrBob 4 Bob']);
+  });
+
+  test(
+    'one that rang here until the app ended it is not missed twice',
+    () async {
+      await handle(callPush(4));
+      system.ringing.clear();
+
+      await handle(callPush(5, state: 'missed', replaces: ':4'));
+
+      expect(system.log, hasLength(1));
+    },
+  );
+
+  test('one answered or declined elsewhere is not missed', () async {
+    for (final state in ['accepted', 'declined', 'finished', 'disconnected']) {
+      await handle(callPush(5, state: state, replaces: ':4'));
+    }
+
+    expect(system.log, isEmpty);
+  });
+
+  test("a call the user's own other device placed is not missed", () async {
+    await handle(callPush(5, state: 'missed', replaces: ':4', from: alice));
+
+    expect(system.log, isEmpty);
   });
 
   test('a call accepted here goes on', () async {
