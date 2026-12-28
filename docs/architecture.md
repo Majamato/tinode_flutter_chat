@@ -636,7 +636,9 @@ during a call doesn't end the call.
    direct chat changes (`storedChanges`), its newest logged call gets one check too, if it has no
    outcome yet and is younger than `callPushLifetime` (30 s). A dropped link doesn't stop the
    ringing: the server ends a drop's calls only once accepted. The call can be accepted or declined
-   meanwhile, and once connected again the same history read tells whether it still waits. Ringing
+   meanwhile, and once connected again the same history read tells whether it still waits. A call
+   that the phone rang by itself, or that was accepted there, probes the link first
+   (`networkProbeTimeout`): it may have died while the app was paused. Ringing
    sends `ringing`; Accept opens the media, sends `accept`, and answers the caller's offer.
 3. Each side holds the peer's ICE candidates back until the peer's description is set.
    The link's **ICE servers** are the server's plus the host's (`TinodeChat.iceServers`,

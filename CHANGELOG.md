@@ -4,6 +4,9 @@
   chat, also in an app that was closed: it connects, tells the caller that the phone rings, and stops if the call is
   over or was answered elsewhere. An answer or a decline from before the chat ran counts too. The host needs a server
   that sends those pushes: see "Calls on a closed iPhone" in the README.
+- **Fix:** a call that the phone rings by itself could stop after 10 seconds as missed, with the caller still waiting,
+  or fail once accepted: the app didn't notice that its connection had died while it was paused. It now checks the
+  connection first, and waits for a new one.
 - **New:** `TinodeChat.onCallerNames`: the names of the user's 1:1 chats, for a phone that has to ring before the
   chat runs.
 - **Behaviour change:** an app that iOS starts in the background, for a push, no longer connects until it is shown

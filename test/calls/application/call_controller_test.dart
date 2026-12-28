@@ -1336,6 +1336,57 @@ void main() {
       expect(session.calls.last, 'call usrBob 4 accept');
     });
 
+    // The link died while the app was paused, and nobody told it.
+    group('over a dead link', () {
+      late Completer<void> unanswered;
+
+      setUp(() {
+        session
+          ..histories[bob] = [invite(4, audioOnly: true)]
+          ..holdHistory = unanswered = Completer();
+      });
+
+      /// The check finds the link dead: it drops, and what was asked over it
+      /// fails. Then it is back.
+      Future<void> reconnect() async {
+        session.emitStatus(
+          const Reconnecting(attempt: 1, retryIn: Duration.zero),
+        );
+        unanswered.complete();
+        await settled();
+        session
+          ..holdHistory = null
+          ..emitStatus(const Connected());
+        await settled();
+      }
+
+      test('goes on ringing', () async {
+        system.emit(ringing);
+        await settled();
+        expect(session.calls, contains('resume probe 4s'));
+
+        await reconnect();
+        expect(call()!.stage, CallStage.incoming);
+        expect(session.calls.last, 'call usrBob 4 ringing');
+        expect(system.log, isEmpty);
+      });
+
+      test('and accepted there, joins once', () async {
+        system.emit(
+          const SystemCallAccepted(topic: bob, seq: 4, audioOnly: true),
+        );
+        await settled();
+        expect(session.calls, contains('resume probe 4s'));
+
+        await reconnect();
+        expect(call()!.stage, CallStage.connecting);
+        expect(
+          session.calls.where((c) => c == 'call usrBob 4 accept'),
+          hasLength(1),
+        );
+      });
+    });
+
     test('opens a suspended session, and waits for it', () async {
       session
         ..histories[bob] = [invite(4, audioOnly: true)]

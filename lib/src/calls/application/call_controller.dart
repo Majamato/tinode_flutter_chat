@@ -21,6 +21,7 @@ import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/cached_call.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
+import 'package:tinode_flutter_chat/src/session/application/network_policy.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 import 'package:tinode_flutter_chat/src/session/domain/tinode_chat_features.dart';
@@ -697,6 +698,7 @@ class CallController extends _$CallController {
     )..awaitingServer = true;
     _startSetupTimer(resources);
     if (_session.status is Connected) {
+      _checkLink();
       unawaited(_ringOn(resources, topic, seq));
     }
   }
@@ -737,11 +739,21 @@ class CallController extends _$CallController {
       ),
     )..awaitingServer = true;
     _startSetupTimer(resources);
+    if (_session.status is Connected) {
+      _checkLink();
+    }
     unawaited(_joinOnceKnown(resources, topic, seq, audioOnly: audioOnly));
   }
 
+  /// The phone may just have woken the app for a call, with a link that died
+  /// while the app was paused: nobody told it. A dead one drops within
+  /// moments, and the call goes on once connected again. Left alone, asking
+  /// about the call would fail with the link still up, which ends it.
+  void _checkLink() => _session.resume(probeTimeout: networkProbeTimeout);
+
   /// Joins the accepted call [seq] once the session is connected and the
-  /// server says the call still waits; ends it otherwise.
+  /// server says the call still waits; ends it otherwise. A link that drops
+  /// before the server answered is waited for again.
   Future<void> _joinOnceKnown(
     CallResources resources,
     String topic,
@@ -749,29 +761,35 @@ class CallController extends _$CallController {
     required bool audioOnly,
   }) async {
     final session = _session;
-    try {
-      if (!await _connected(session, resources) ||
-          !await resources.ensureAttached(topic)) {
-        return;
-      }
-      final page = await session.history(
-        topic,
-        since: seq,
-        limit: _inviteCheckPageSize,
-      );
-      if (resources.isReleased) {
-        return;
-      }
-      if (CallInvite.findIn(page, seq, me: _me) == null) {
-        // Answered elsewhere, or over: nothing to join.
-        _end(notifyPeer: false);
-        return;
-      }
-      resources.awaitingServer = false;
-      await _join(resources, topic, seq, audioOnly: audioOnly);
-    } on Object catch (e) {
-      if (!resources.isReleased) {
-        _end(failure: CallFailure.of(e), notifyPeer: true);
+    while (true) {
+      try {
+        if (!await _connected(session, resources) ||
+            !await resources.ensureAttached(topic)) {
+          return;
+        }
+        final page = await session.history(
+          topic,
+          since: seq,
+          limit: _inviteCheckPageSize,
+        );
+        if (resources.isReleased) {
+          return;
+        }
+        if (CallInvite.findIn(page, seq, me: _me) == null) {
+          // Answered elsewhere, or over: nothing to join.
+          _end(notifyPeer: false);
+          return;
+        }
+        resources.awaitingServer = false;
+        return await _join(resources, topic, seq, audioOnly: audioOnly);
+      } on Object catch (e) {
+        if (resources.isReleased) {
+          return;
+        }
+        if (session.status is Connected) {
+          _end(failure: CallFailure.of(e), notifyPeer: true);
+          return;
+        }
       }
     }
   }
