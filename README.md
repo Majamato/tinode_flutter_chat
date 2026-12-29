@@ -597,6 +597,11 @@ import flutter_callkit_incoming
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  // See "Calls on a closed iPhone" below.
+  override func application(
+    _ application: UIApplication, shouldSaveSecureApplicationState coder: NSCoder
+  ) -> Bool { false }
+
   func onAccept(_ call: Call, _ action: CXAnswerCallAction) { action.fulfill() }
   func onDecline(_ call: Call, _ action: CXEndCallAction) { action.fulfill() }
   func onEnd(_ call: Call, _ action: CXEndCallAction) { action.fulfill() }
@@ -625,6 +630,12 @@ Then the host app does this in Swift, and the chat takes the call over:
 
 - Start Flutter with the app, not with its window: a call push opens none. Register the plugins in
   `application(_:didFinishLaunchingWithOptions:)`.
+- Don't let iOS save the app's state: answer `false` to `shouldSaveSecureApplicationState`, as above.
+  Flutter says yes, but iOS can't read the saved file while the phone is locked. If a call starts the
+  app at that moment, iOS quits it at the next push, right after answering. On a phone that had a
+  version without this, open the app once and go to the Home Screen, which deletes the old file.
+  Flutter's state restoration (`restorationScopeId`) uses that file in an app without a scene
+  delegate, so it stops working there.
 - Take the push with `PKPushRegistry`, and show the call at once with the plugin's
   `showCallkitIncoming(_:fromPushKit:completion:)`, or iOS ends the app.
 - Give it the ID the chat gives it: a version 5 style UUID from the SHA-1 of

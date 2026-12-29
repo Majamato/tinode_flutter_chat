@@ -19,6 +19,12 @@ import flutter_callkit_incoming
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  // Flutter says yes here, but iOS can't read the saved state while the phone is
+  // locked. If a call starts the app then, iOS quits it in the middle of the call.
+  override func application(
+    _ application: UIApplication, shouldSaveSecureApplicationState coder: NSCoder
+  ) -> Bool { false }
+
   // The chat drives the call itself: CallKit's actions are done at once.
   func onAccept(_ call: Call, _ action: CXAnswerCallAction) { action.fulfill() }
 

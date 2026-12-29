@@ -7,6 +7,9 @@
 - **Fix:** a call that the phone rings by itself could stop after 10 seconds as missed, with the caller still waiting,
   or fail once accepted: the app didn't notice that its connection had died while it was paused. It now checks the
   connection first, and waits for a new one.
+- **Hosts:** on iOS, answer `false` to `shouldSaveSecureApplicationState` in your `AppDelegate`. Without it, iOS quits
+  an app that a call started on a locked phone, right after the call is answered. The example and the README now do
+  this: see "Calls on a closed iPhone".
 - **New:** `TinodeChat.onCallerNames`: the names of the user's 1:1 chats, for a phone that has to ring before the
   chat runs.
 - **Behaviour change:** an app that iOS starts in the background, for a push, no longer connects until it is shown
