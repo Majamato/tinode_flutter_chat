@@ -163,6 +163,8 @@
   `deleteGroupConfirm`, `leaveGroupConfirm` and `removeMemberConfirm` now say what happens, under
   the title; `removeMemberConfirm` is a `String` and no longer takes the name.
 - **Breaking:** needs Flutter 3.44 (Dart 3.12) or newer, for `v_video_compressor` 2.2.3.
+- **Breaking:** needs iOS 15 or newer, for `v_video_compressor` and `flutter_callkit_incoming`. A new Flutter app
+  targets iOS 13: see "Usage" in the README.
 - **Fix:** on Android, a compressed video gets the bitrate asked for (1.5 Mbit/s by default). The
   encoder used to pick its own, about 3.9 Mbit/s at 720p, so a video over about 44 seconds came out
   over the limit and failed after compressing. Its H.264 level now also suits the output, so iOS

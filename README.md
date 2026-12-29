@@ -97,6 +97,10 @@ A drop-in Flutter chat UI for the [Tinode](https://github.com/tinode/chat) chat 
 
 ## Usage
 
+Needs Flutter 3.44, iOS 15 and Android 7 (API 24), or newer. A new Flutter app targets iOS 13:
+raise it in Xcode (the *Runner* target's **Minimum Deployments**) and in `ios/Podfile`
+(`platform :ios, '15.0'`).
+
 ```dart
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
