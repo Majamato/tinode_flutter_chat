@@ -235,8 +235,8 @@ them.
   count of chats that aren't muted (an 18 px `unreadBadgeColor` stadium, "99+" above 99). A
   pick ticks the haptics; screen readers hear the tabs as tabs, the current one selected, and the
   unread count.
-- The tabs see the bar's footprint as their bottom padding: lists scroll under it, snack bars
-  over it. A hidden tab keeps its
+- The tabs see the bar's footprint as their bottom padding: lists scroll under it, notices
+  float over it. A hidden tab keeps its
   state, its tickers off. Back on another tab goes to the chats first.
 
 ## Calls history
@@ -287,7 +287,7 @@ while busy.
   "Settings" glass app bar fading from `pageColor`: the user's photo (56 px) and name over "Name, photo and password", opening the
   profile; Appearance with the palette in use, when the host offers one; "Show my online
   status" with an adaptive switch (disabled while the profile can't be read or the change
-  saves; a failed save shows a snack bar) and a footer (`bodySmall` in `outline`) saying that
+  saves; a failed save shows a notice) and a footer (`bodySmall` in `outline`) saying that
   other Tinode apps may still show it; Log out in `colorScheme.error`. Rows are at least 52 px,
   with an `iconColor` icon and an `iconPassiveColor` chevron, or a trailing switch instead.
 - Section labels are `labelMedium`, upper case, in `outline` (`SettingsLabel`).
@@ -327,6 +327,22 @@ while busy.
   scrolls; the buttons stay. Dragging it down or tapping outside cancels.
 - Read by lists the members under its title, with "Delivered to" as an upper-case
   `labelMedium` label in `outline`.
+
+## Notices
+
+- What just happened is told by a **notice** (`ChatNotices`, `ChatNotice`): a floating capsule as
+  wide as its text, centred 12 px above whatever is at the bottom: the tab bar, the composer, the
+  keyboard or the system's bar. It is `cardColor` with a 0.5 px `glassEdgeColor` edge and the
+  tab bar's raised shadow; solid, not glass, so it reads over anything and can fade.
+- Inside, 8 px from the edge, a 28 px round mark with a 16 px Bold icon, then 10 px on the text
+  (`bodyMedium` 600 in `onSurface`). At least 44 px tall, 16 px from the screen's sides, at most
+  480 px wide; a long text wraps and the radius stays 22.
+- **Success**: the mark in `actionColor` with a tick in `onActionColor`, 3 s, a light haptic.
+  **Failure**: `colorScheme.error` with an exclamation mark in `onError`, 5 s, a medium haptic.
+- It rises 16 px and grows from .92 on `springCurve` as it fades in, and its mark pops from .4
+  just after; it fades out. With Reduce motion it only fades. A swipe down dismisses it.
+- One at a time: a new notice replaces the last at once. Screen readers announce it (a live
+  region).
 
 ## Chat screen
 

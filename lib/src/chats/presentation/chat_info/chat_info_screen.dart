@@ -11,13 +11,14 @@ import 'package:tinode_flutter_chat/src/shared/domain/tinode_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_scaffold.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/tinode_app_bar.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/tinode_back_button.dart';
 
 /// About one chat: its photo, which a tap opens full screen, and name,
 /// whether the peer of a direct chat is online or when they were last
 /// seen, a group's members, and deleting or leaving it. A failed action
-/// shows in a snack bar.
+/// shows in a notice.
 class ChatInfoScreen extends ConsumerWidget {
   const ChatInfoScreen({required this.topic, super.key});
 
@@ -33,9 +34,7 @@ class ChatInfoScreen extends ConsumerWidget {
     ref.listen(chatActionFailureProvider(topic), (_, failure) {
       if (failure != null) {
         final strings = TinodeChatStrings.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureMessage(strings, failure))),
-        );
+        ChatNotices.of(context).failure(failureMessage(strings, failure));
       }
     });
     final kind = TopicKind.of(topic);

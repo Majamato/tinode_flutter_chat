@@ -64,6 +64,7 @@ class TinodeChatIcons {
     this.delivered = PhosphorIconsBold.checks,
     this.read = PhosphorIconsBold.checks,
     this.failed = PhosphorIconsRegular.warningCircle,
+    this.problem = PhosphorIconsBold.exclamationMark,
     this.readBy = PhosphorIconsRegular.checks,
     this.retry = PhosphorIconsRegular.arrowClockwise,
     this.delete = PhosphorIconsRegular.trashSimple,
@@ -142,7 +143,7 @@ class TinodeChatIcons {
   /// The new group row when starting a chat.
   final IconData newGroup;
 
-  /// The tick in a picked person's round mark, when picking a new group's
+  /// The tick in a round mark: a picked person's, when picking a new group's
   /// members; drawn 16 px.
   final IconData picked;
 
@@ -215,6 +216,9 @@ class TinodeChatIcons {
 
   /// A message that couldn't be sent or a file that couldn't be fetched.
   final IconData failed;
+
+  /// The mark of a notice that something went wrong.
+  final IconData problem;
 
   /// Shows who read a message.
   final IconData readBy;
@@ -334,6 +338,7 @@ class TinodeChatIcons {
     delivered,
     read,
     failed,
+    problem,
     readBy,
     retry,
     delete,

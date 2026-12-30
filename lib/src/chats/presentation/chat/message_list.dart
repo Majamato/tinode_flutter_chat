@@ -12,6 +12,7 @@ import 'package:tinode_flutter_chat/src/chats/presentation/chat/outgoing_bubble.
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/reveal_highlight.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/typing_slot.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 
 /// The messages, newest at the bottom, below them those still in the
 /// outbox, and the [TypingSlot]. Rebuilds only when a message is added or
@@ -22,7 +23,7 @@ import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_str
 /// `Scaffold` gives it). Older messages load as a scroll nears the top, and
 /// without one while the loaded ones don't fill the screen, since a list
 /// that short can't be scrolled. A message the user asked to see is
-/// scrolled to, or a snack bar says it can't be shown.
+/// scrolled to, or a notice says it can't be shown.
 class MessageList extends ConsumerStatefulWidget {
   const MessageList({required this.topic, super.key});
 
@@ -132,11 +133,8 @@ class _MessageListState extends ConsumerState<MessageList> {
 
   void _sayUnavailable() {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(TinodeChatStrings.of(context).messageUnavailable),
-        ),
-      );
+      final message = TinodeChatStrings.of(context).messageUnavailable;
+      ChatNotices.of(context).failure(message);
     }
   }
 

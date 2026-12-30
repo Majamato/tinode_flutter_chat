@@ -64,7 +64,7 @@ business logic in UI files. Flutter's own guidance is in
 - **Buttons own their state.** `SendButton` alone watches whether a send is running (and the text
   field via `ValueListenableBuilder`); typing or sending never rebuilds the composer or the screen.
   `LoginSubmitButton` does the same for the login form.
-- **Side effects use `ref.listen`** (snack bars, navigation), which never rebuilds.
+- **Side effects use `ref.listen`** (notices, navigation), which never rebuilds.
 - **Lists:** `ListView.builder` (`SuperListView.builder` for the messages, which must jump to any
   one of them), one widget per item with a `ValueKey` (topic or seq), each item watching its own
   family provider (`chatSummaryProvider(topic)`, `chatMessageProvider(topic, seq)`).
@@ -98,6 +98,10 @@ business logic in UI files. Flutter's own guidance is in
   `ChatSheetAction` rows, never a raw `showModalBottomSheet` with `ListTile`s, so they all
   look, move and read alike. Ask before what can't be undone with `ConfirmSheet.ask` (an icon,
   a title, what happens, the action), never `showDialog` or an `AlertDialog`.
+- **Notices.** Say what just happened with `ChatNotices.of(context).success(…)` or `.failure(…)`,
+  never a `SnackBar` of your own; `test/architecture/notice_test.dart` enforces it. Get the
+  `ChatNotices` before an `await` and use it after, as the page may be gone by then. What the
+  user must fix in a form stays next to its field instead.
 - **App bars and bottom bars.** A screen with an app bar is a `GlassScaffold`: a `Scaffold`
   with `extendBodyBehindAppBar` and `extendBody`, inside one `BackdropGroup`. Its app bar is a
   `TinodeAppBar` (or a widget building one: `ChatListHeader`, `ChatHeader`), which the host's

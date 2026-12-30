@@ -95,7 +95,7 @@ changed, and the package would break inside their app.
 |-------|------|-----|
 | `build` of a widget or provider | `ref.watch(p)` or `ref.watch(p.select(...))` | Rebuild when it changes |
 | Callbacks (`onPressed`, `onSubmitted`, notifier methods) | `ref.read(p)` / `ref.read(p.notifier)` | One-off, no subscription |
-| Side effects (snack bar, navigation) | `ref.listen(p, …)` in `build` | Reacts without rebuilding |
+| Side effects (notice, navigation) | `ref.listen(p, …)` in `build` | Reacts without rebuilding |
 
 - Never `ref.read` in `build` "to avoid rebuilds"; use `select` instead.
 - **`select` the smallest value a widget shows.** `select` compares with `==`, so return scalars,

@@ -8,6 +8,7 @@ import 'package:tinode_flutter_chat/src/profile/presentation/profile_photo_butto
 import 'package:tinode_flutter_chat/src/profile/presentation/profile_save_button.dart';
 import 'package:tinode_flutter_chat/src/profile/presentation/profile_save_error_text.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 
 /// The photo, and the name field with its save button. The field starts
 /// from the profile as first read; it watches nothing after that. The
@@ -39,13 +40,13 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
     if (_name.text.trim().isEmpty) {
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
+    final notices = ChatNotices.of(context);
     final saved = TinodeChatStrings.of(context).profileSaved;
     final ok = await ref
         .read(profileSaveControllerProvider.notifier)
         .save(name: _name.text);
     if (ok) {
-      messenger.showSnackBar(SnackBar(content: Text(saved)));
+      notices.success(saved);
     }
   }
 

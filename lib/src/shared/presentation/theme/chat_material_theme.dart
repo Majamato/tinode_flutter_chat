@@ -25,6 +25,8 @@ ThemeData chatMaterialTheme({
         onSecondaryContainer: dark ? neutrals.text : palette.ink,
         tertiary: palette.accent,
         error: ChatNeutrals.danger,
+        // The same red in light and dark, so the seed's own pair won't do.
+        onError: Colors.white,
         surface: neutrals.background,
         onSurface: neutrals.text,
         onSurfaceVariant: neutrals.muted,

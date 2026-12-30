@@ -8,13 +8,14 @@ import 'package:tinode_flutter_chat/src/calls/presentation/call_failure_message.
 import 'package:tinode_flutter_chat/src/calls/presentation/call_view.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/incoming_call_view.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/chat_overlay_style.dart';
 
 /// The call, over every chat route: the ringing screen, the call screen,
 /// or nothing, also while the call is minimized to the call bar. It sits
 /// above the chat navigator, so it reacts whatever route is open. Watches
 /// only whether there is a call, whether it is ringing and whether it is
-/// minimized; reports a failed call in a snack bar. Closes the keyboard
+/// minimized; reports a failed call in a notice. Closes the keyboard
 /// when a screen appears.
 class CallLayer extends ConsumerWidget {
   const CallLayer({super.key});
@@ -23,13 +24,11 @@ class CallLayer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(callControllerProvider.select((c) => c?.failure), (_, failure) {
       if (failure != null) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(
-              callFailureMessage(TinodeChatStrings.of(context), failure),
-            ),
-          ),
+        final message = callFailureMessage(
+          TinodeChatStrings.of(context),
+          failure,
         );
+        ChatNotices.of(context).failure(message);
       }
     });
     final ringing = ref.watch(

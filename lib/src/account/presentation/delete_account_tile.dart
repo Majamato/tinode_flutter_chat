@@ -7,10 +7,11 @@ import 'package:tinode_flutter_chat/src/shared/presentation/confirm_sheet.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/settings_tile.dart';
 
 /// Deletes the account, after asking. Success shows the login screen;
-/// a failure shows in a snack bar. Watches whether a deletion runs.
+/// a failure shows in a notice. Watches whether a deletion runs.
 class DeleteAccountTile extends ConsumerWidget {
   const DeleteAccountTile({super.key});
 
@@ -34,9 +35,7 @@ class DeleteAccountTile extends ConsumerWidget {
     ref.listen(deleteAccountFailureProvider, (_, failure) {
       if (failure != null) {
         final strings = TinodeChatStrings.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureMessage(strings, failure))),
-        );
+        ChatNotices.of(context).failure(failureMessage(strings, failure));
       }
     });
     final busy = ref.watch(

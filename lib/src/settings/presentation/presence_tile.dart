@@ -5,6 +5,7 @@ import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/settings_tile.dart';
 
 /// "Show my online status", with a switch; the row toggles it too. Off
@@ -23,7 +24,7 @@ class PresenceTile extends ConsumerWidget {
     final enabled = shown != null && !saving;
 
     Future<void> set({required bool shown}) async {
-      final messenger = ScaffoldMessenger.maybeOf(context);
+      final notices = ChatNotices.of(context);
       final controller = ref.read(
         presenceVisibilityControllerProvider.notifier,
       );
@@ -31,14 +32,10 @@ class PresenceTile extends ConsumerWidget {
         return;
       }
       final error = ref.read(presenceVisibilityControllerProvider).error;
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            failureMessage(
-              strings,
-              error == null ? ChatFailure.unexpected : ChatFailure.of(error),
-            ),
-          ),
+      notices.failure(
+        failureMessage(
+          strings,
+          error == null ? ChatFailure.unexpected : ChatFailure.of(error),
         ),
       );
     }

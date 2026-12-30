@@ -1,16 +1,21 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tinode_dart_client/tinode_dart_client.dart' show Profile;
 import 'package:tinode_flutter_chat/src/app/presentation/home/home_tab_bar.dart';
 import 'package:tinode_flutter_chat/src/app/presentation/home/home_unread_badge.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/history/calls_screen.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_screen.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_list_screen.dart';
 import 'package:tinode_flutter_chat/src/settings/presentation/settings_screen.dart';
+import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notice.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 
+import '../../support/back_button.dart';
 import '../../support/fake_tinode_session.dart';
 import '../../support/fixtures.dart';
 import '../../support/pump_tinode_chat.dart';
@@ -252,5 +257,50 @@ void main() {
 
     expect(find.byType(HomeTabBar), findsNothing);
     expect(find.byType(PopupMenuButton<void>), findsOneWidget);
+  });
+
+  testWidgets('a notice stays as its page closes, floating over the tab '
+      'bar', (tester) async {
+    session.profile = const Profile(name: 'Alice');
+    await pump(tester);
+    await openTab(tester, strings.callsTitle);
+    await openTab(tester, strings.settingsTitle);
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.save));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.profileSaved), findsOneWidget);
+
+    await tester.tap(backButton());
+    await tester.pumpAndSettle();
+
+    final capsule = find.descendant(
+      of: find.byType(ChatNotice),
+      matching: find.byType(Container),
+    );
+    expect(
+      tester.getRect(capsule.first).bottom,
+      tester.getRect(find.byType(HomeTabBar)).top - 12,
+    );
+  });
+
+  testWidgets("the host's own page can open over the chat while a notice "
+      'shows', (tester) async {
+    session.profile = const Profile(name: 'Alice');
+    await pump(tester);
+    await openTab(tester, strings.settingsTitle);
+    session.failUpdateProfile = const ConnectionLostException();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatNotice), findsOneWidget);
+
+    // Flutter looks for heroes, which a snack bar is, in every tab.
+    unawaited(
+      Navigator.of(
+        tester.element(find.byType(TinodeChat)),
+      ).push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

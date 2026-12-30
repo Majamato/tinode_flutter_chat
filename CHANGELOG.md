@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **New design for messages such as "Profile saved":** a small floating capsule with a tick or an exclamation mark
+  takes the place of the snack bar, whose dark background filled the room behind the tab bar. A new one replaces
+  the last instead of waiting for it, and clears any snack bar the host shows through the same `ScaffoldMessenger`.
+  `TinodeChatIcons.problem` is the failure's icon.
+- **Fix:** a host page opening over the chat while such a message showed threw "multiple heroes" in debug mode,
+  once more than one tab had been opened.
+- **Fix:** in dark mode, the text on `materialTheme`'s red buttons, such as those that confirm a deletion, was dark
+  red. It is white now, as in light mode.
 - **Behaviour change:** with nobody logged in, the login screen shows at once, also offline, and its forms wait for
   the connection. The chat list's skeleton showed first, on a first start and after logging out, and a server out of
   reach showed "Reconnect" instead of the login screen. A logged-in user's start is as before: without a network they

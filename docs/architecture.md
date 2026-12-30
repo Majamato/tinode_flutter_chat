@@ -118,6 +118,7 @@ lib/
       presentation/               theme, strings, time format, error view, LoadMoreRow,
                                   sheets (showChatSheet, ChatSheet, ChatSheetAction,
                                   ConfirmSheet),
+                                  notices (ChatNotices, ChatNotice),
                                   progress button, glass (GlassSurface, GlassIconButton,
                                   EdgeFade, GlassBelow), app bar (TinodeAppBar, GlassScaffold,
                                   AppBarBuilderScope), skeletons (SkeletonShimmer,
@@ -776,7 +777,7 @@ apps do on a push:
    `revealHighlight` (2 s).
 3. `MessageList` (a `SuperListView`, whose `ListController` can jump to an item of any height)
    listens with `fireImmediately`, since the reveal may end before the list first shows. On
-   `shown` it jumps to the message after the frame, centred; on `unavailable` a snack bar says
+   `shown` it jumps to the message after the frame, centred; on `unavailable` a notice says
    so. Riverpod replays the last change to a listener paused under another route, so a reveal
    asked for from the search over the chat still scrolls.
 4. Only that message's `RevealHighlight` watches it (`messageRevealed(topic, seq)`): a band
@@ -784,7 +785,7 @@ apps do on a push:
 
 **Sending** (`SendController(topic)`): puts plain text in the outbox and clears the composer; the
 chat shows it with a clock until the server numbers it, or with an error mark if it refuses it.
-Only a local failure (no session) keeps the text and shows a snack bar.
+Only a local failure (no session) keeps the text and shows a notice.
 
 **Sending and receiving files.** The composer's attach button opens `AttachSheet` with
 `showChatSheet`: Photos (iOS and macOS) or Gallery (elsewhere) for a photo or a video, Camera
@@ -862,24 +863,24 @@ and
 | Chat list or history fails to load, with nothing cached | `ErrorRetryView` in place of the list |
 | The server refuses a message, or it keeps failing | Error mark on its bubble; long press to retry or discard |
 | The server refuses a deletion | The messages come back |
-| A call fails (permission, busy, link) | Snack bar from `CallLayer`; the call screen says why for 2 s |
+| A call fails (permission, busy, link) | Notice from `CallLayer`; the call screen says why for 2 s |
 | A call accepted on the system call screen is already over | The call screen shows it ended for 2 s |
 | The system call screen fails | Logged; the call goes on in the app |
 | Hanging up from the background fails | Logged; the server ends the call when it times out |
 | A search fails, e.g. offline | `ErrorRetryView` in place of the results; it searches again on connect |
-| The server refuses a new group, or some of its members | Snack bar; the group screen stays, or the group opens |
-| A picked file is over the server's limit | The preview leaves; snack bar naming the limit; nothing is queued |
+| The server refuses a new group, or some of its members | Notice; the group screen stays, or the group opens |
+| A picked file is over the server's limit | The preview leaves; notice naming the limit; nothing is queued |
 | The server refuses an upload (413: too large) or it keeps failing | Error mark on the outgoing bubble; long press to retry or discard |
 | An image fails to download, e.g. offline | A retry button in its space; it loads again on connect |
-| A file fails to download, or nothing opens it | "Could not be downloaded" in its bubble, or a snack bar |
+| A file fails to download, or nothing opens it | "Could not be downloaded" in its bubble, or a notice |
 | Sign-up, a password change or a reset fails | Text under the form, which stays |
 | The profile fails to load, e.g. offline | `ErrorRetryView` in place of the profile |
 | Saving the profile or its photo fails | Text under the profile's fields |
-| Deleting the account, deleting or leaving a chat, or removing a member fails | Snack bar; nothing changes |
+| Deleting the account, deleting or leaving a chat, or removing a member fails | Notice; nothing changes |
 | An open direct chat is deleted (`pres gone`) | "No longer available" in place of the messages, no composer |
 | The user is no longer in a group | It stays, read only, with a notice in place of the composer and in its row |
 | Message search fails | `ErrorRetryView` in place of the results |
-| A message picked from message search can't be shown (deleted, or offline and not cached) | Snack bar in the chat |
+| A message picked from message search can't be shown (deleted, or offline and not cached) | Notice in the chat |
 | Pruning the cache or the files fails | Logged; the cache stays as it was |
 
 Providers report failures in their state (`LoadStatus.failed`, `AsyncError`); widgets never catch.

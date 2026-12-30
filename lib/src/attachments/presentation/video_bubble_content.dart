@@ -14,6 +14,7 @@ import 'package:tinode_flutter_chat/src/attachments/presentation/video_player_sc
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
 /// A video in a message, in the space its size asks for: its poster (grey
@@ -120,9 +121,7 @@ class VideoBubbleContent extends ConsumerWidget {
         VideoPlayerScreen.open(context, video.name ?? strings.videoLabel, path),
       );
     } else {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(strings.videoFailed)));
+      ChatNotices.of(context).failure(strings.videoFailed);
     }
   }
 }

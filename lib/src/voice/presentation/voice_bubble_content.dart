@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/attachments/application/attachment_file.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/local_file.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 import 'package:tinode_flutter_chat/src/voice/application/voice_file.dart';
 import 'package:tinode_flutter_chat/src/voice/application/voice_playback_controller.dart';
@@ -196,13 +197,11 @@ class VoiceBubbleContent extends ConsumerWidget {
           duration: duration == Duration.zero ? null : duration,
         );
     if (failure != null && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            voiceFailureMessage(TinodeChatStrings.of(context), failure),
-          ),
-        ),
+      final message = voiceFailureMessage(
+        TinodeChatStrings.of(context),
+        failure,
       );
+      ChatNotices.of(context).failure(message);
     }
   }
 }

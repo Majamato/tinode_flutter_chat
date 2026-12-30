@@ -67,15 +67,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           if (_built.contains(tab))
                             TickerMode(
                               enabled: tab == current,
-                              child: ExcludeFocus(
-                                excluding: tab != current,
-                                child: switch (tab) {
-                                  HomeTab.chats => const ChatListScreen(
-                                    inTabs: true,
-                                  ),
-                                  HomeTab.calls => const CallsScreen(),
-                                  HomeTab.settings => const SettingsScreen(),
-                                },
+                              // Every tab holds a notice's snack bar, a hero:
+                              // only one of a kind may fly from a page.
+                              child: HeroMode(
+                                enabled: tab == current,
+                                child: ExcludeFocus(
+                                  excluding: tab != current,
+                                  child: switch (tab) {
+                                    HomeTab.chats => const ChatListScreen(
+                                      inTabs: true,
+                                    ),
+                                    HomeTab.calls => const CallsScreen(),
+                                    HomeTab.settings => const SettingsScreen(),
+                                  },
+                                ),
                               ),
                             )
                           else

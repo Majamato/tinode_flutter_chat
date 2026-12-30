@@ -21,8 +21,10 @@ import 'package:tinode_flutter_chat/src/attachments/presentation/stand_in_pictur
 import 'package:tinode_flutter_chat/src/attachments/presentation/video_bubble_content.dart';
 import 'package:tinode_flutter_chat/src/attachments/presentation/video_player_view.dart';
 import 'package:tinode_flutter_chat/src/attachments/presentation/video_trim_bar.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/composer_dock.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/send_button.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/edge_fade.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notice.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/ref_photo_avatar.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -218,6 +220,32 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     expect(picker.picks, [AttachmentSource.media, AttachmentSource.media]);
     expect(find.byType(AttachmentPreviewScreen), findsNothing);
+  });
+
+  testWidgets('a failure shows above the composer, also over the keyboard', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    await openBob(tester);
+    picker.failWith = PlatformException(code: 'picker_broken');
+    await chooseFromMenu(tester, 'Gallery');
+
+    void expectAboveComposer() => expect(
+      tester.getRect(find.byType(ChatNotice)).bottom,
+      tester.getRect(find.byType(ComposerDock)).top - 12,
+    );
+    expectAboveComposer();
+    final resting = tester.getRect(find.byType(ChatNotice)).bottom;
+
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    await tester.pumpAndSettle();
+    expectAboveComposer();
+    expect(
+      tester.getRect(find.byType(ChatNotice)).bottom,
+      lessThan(resting - 200),
+    );
   });
 
   testWidgets('a received file downloads and opens on tap', (tester) async {

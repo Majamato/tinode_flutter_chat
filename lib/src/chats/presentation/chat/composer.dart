@@ -15,6 +15,7 @@ import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_surface.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/message_field.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 import 'package:tinode_flutter_chat/src/voice/application/voice_recorder_controller.dart';
 import 'package:tinode_flutter_chat/src/voice/domain/voice_failure.dart';
@@ -26,7 +27,7 @@ import 'package:tinode_flutter_chat/src/voice/presentation/voice_failure_message
 /// button, the [MessageField] and the round send button. Typing and sending
 /// never rebuild it: the button watches both on its
 /// own. Typing tells the other members. A failed send, or a refused
-/// attachment, shows a snack bar and keeps the text. Its buttons count as
+/// attachment, shows a notice and keeps the text. Its buttons count as
 /// the field, so a tap on them leaves the keyboard open.
 ///
 /// The send button's mic records a voice message: the recording panel
@@ -121,13 +122,8 @@ class _ComposerState extends ConsumerState<Composer> {
   }
 
   void _showVoiceFailure(VoiceFailure failure) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-          voiceFailureMessage(TinodeChatStrings.of(context), failure),
-        ),
-      ),
-    );
+    final message = voiceFailureMessage(TinodeChatStrings.of(context), failure);
+    ChatNotices.of(context).failure(message);
   }
 
   Future<void> _send() async {
@@ -157,9 +153,7 @@ class _ComposerState extends ConsumerState<Composer> {
         ),
         _ => failureMessage(strings, ChatFailure.of(error)),
       };
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(message)));
+      ChatNotices.of(context).failure(message);
     }
   }
 

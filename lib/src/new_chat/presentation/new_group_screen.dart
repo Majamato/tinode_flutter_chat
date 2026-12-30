@@ -16,6 +16,7 @@ import 'package:tinode_flutter_chat/src/shared/presentation/glass_scaffold.dart'
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/settings_label.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/tinode_app_bar.dart';
@@ -23,7 +24,7 @@ import 'package:tinode_flutter_chat/src/shared/presentation/tinode_back_button.d
 
 /// The second step of a new group: its photo and name on a card, and the
 /// members picked on the add members screen, still removable. Once
-/// created, the group's chat opens over the chat list. Shows a snack bar
+/// created, the group's chat opens over the chat list. Shows a notice
 /// when the photo could not be picked, the group could not be created, or
 /// some members not added.
 class NewGroupScreen extends ConsumerStatefulWidget {
@@ -49,7 +50,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
   }
 
   Future<void> _create() async {
-    final messenger = ScaffoldMessenger.of(context);
+    final notices = ChatNotices.of(context);
     final strings = TinodeChatStrings.of(context);
     final group = await ref
         .read(newGroupControllerProvider.notifier)
@@ -62,16 +63,15 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
       return;
     }
     if (group.notAdded.isNotEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.membersNotAdded)));
+      notices.failure(strings.membersNotAdded);
     }
     unawaited(ChatScreen.openOverList(context, group.topic));
   }
 
   void _showFailure(Object error) {
     final strings = TinodeChatStrings.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(failureMessage(strings, ChatFailure.of(error)))),
-    );
+    final message = failureMessage(strings, ChatFailure.of(error));
+    ChatNotices.of(context).failure(message);
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:tinode_flutter_chat/src/attachments/presentation/file_size_label
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
 /// A file in a message: an icon for its type, its name and size. A tap
@@ -102,9 +103,8 @@ class FileBubbleContent extends ConsumerWidget {
       return;
     }
     if (!opened) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(TinodeChatStrings.of(context).cannotOpenFile)),
-      );
+      final message = TinodeChatStrings.of(context).cannotOpenFile;
+      ChatNotices.of(context).failure(message);
     }
   }
 
