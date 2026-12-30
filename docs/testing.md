@@ -236,6 +236,13 @@ cd example && fvm flutter run -d linux
 3. Open the chat: the message is there, and the badge clears.
 4. Reply from the app: bob sees it in the web UI.
 
+The sound of a message, on an Android phone and an iPhone (an emulator doesn't tell):
+
+- With the chat open, bob writes: a short, soft sound, at once. Alice's own messages make none.
+- In silent mode there is none. Music goes on. With headphones on, note where it plays.
+- Then play a voice message and a video, and call: they sound as before, on the iPhone with the silent
+  switch on too.
+
 Calls need two devices, or one device and the web UI (http://localhost:6060/ on the computer that
 runs the server; browsers only give camera and microphone to `localhost` or https):
 

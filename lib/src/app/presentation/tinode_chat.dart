@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/app/application/tinode_container.dart';
@@ -24,6 +25,8 @@ import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/system_call_texts_of.dart';
 import 'package:tinode_flutter_chat/src/chats/application/read_chats.dart';
 import 'package:tinode_flutter_chat/src/chats/application/requested_chat_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/data/device_message_sound.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/message_sound.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_builder_scope.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/tinode_cache_limits.dart';
@@ -112,6 +115,7 @@ class TinodeChat extends StatefulWidget {
        network = null,
        callMedia = null,
        systemCalls = null,
+       messageSound = null,
        voiceRecorder = null,
        voicePlayer = null,
        voiceSpeedStorage = null;
@@ -123,7 +127,8 @@ class TinodeChat extends StatefulWidget {
   /// [mediaCompressor] and saved to the photos with [gallerySaver], network
   /// reports from
   /// [network], the media of calls from [callMedia], the phone's call
-  /// screens from [systemCalls], and voice messages recorded with
+  /// screens from [systemCalls], the sound of a message that arrives from
+  /// [messageSound], and voice messages recorded with
   /// [voiceRecorder] and played with [voicePlayer], at the speed kept in
   /// [voiceSpeedStorage].
   @visibleForTesting
@@ -140,6 +145,7 @@ class TinodeChat extends StatefulWidget {
     this.network,
     this.callMedia,
     this.systemCalls,
+    this.messageSound,
     this.voiceRecorder,
     this.voicePlayer,
     this.voiceSpeedStorage,
@@ -348,6 +354,11 @@ class TinodeChat extends StatefulWidget {
   @visibleForTesting
   final SystemCalls? systemCalls;
 
+  /// Creates the sound of a message that arrives in the open chat; null
+  /// for the device's.
+  @visibleForTesting
+  final MessageSoundFactory? messageSound;
+
   /// Creates the voice message recorder; null for the microphone.
   @visibleForTesting
   final VoiceRecorderFactory? voiceRecorder;
@@ -389,6 +400,8 @@ class _TinodeChatState extends State<TinodeChat> {
             WidgetsBinding.instance.platformDispatcher.locale,
           ),
     ),
+    messageSound:
+        widget.messageSound ?? () => deviceMessageSound(rootBundle.load),
     voiceRecorder: widget.voiceRecorder,
     voicePlayer: widget.voicePlayer,
     voiceSpeedStorage: widget.voiceSpeedStorage,

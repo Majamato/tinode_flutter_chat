@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **New:** a message that arrives in the open chat makes a short, soft sound, also in a muted chat. It follows the
+  phone's silent mode and leaves music alone, and there is none during a call or while a voice message is recorded.
+  It needs the `ffi` package.
 - **New design for messages such as "Profile saved":** a small floating capsule with a tick or an exclamation mark
   takes the place of the snack bar, whose dark background filled the room behind the tab bar. A new one replaces
   the last instead of waiting for it, and clears any snack bar the host shows through the same `ScaffoldMessenger`.

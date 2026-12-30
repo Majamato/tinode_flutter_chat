@@ -41,9 +41,12 @@ lib/
     chats/                        chat list and open chats
       domain/                     ChatSummary, ChatListState, ChatMessage, ChatState, CallRecord,
                                   ChatMembers, ChatMember, MessageReceipt, MessageSender,
-                                  TypingMembers, ChatExit, MessageReveal, MessageListLayout
+                                  TypingMembers, ChatExit, MessageReveal, MessageListLayout, the
+                                  MessageSound interface
+      data/                       deviceMessageSound: JustAudioMessageSound (just_audio),
+                                  SystemMessageSound (dart:ffi, iOS), NoMessageSound
       application/                providers: chat list, chat, send, members, typing, chat actions,
-                                  requested chat
+                                  requested chat, the sound of a message
       presentation/chat_list/     list screen and its tile parts, the account menu
       presentation/chat/          chat screen, message list, bubbles, reveal highlight, composer
       presentation/chat_info/     chat info screen: members, delete, leave
@@ -134,7 +137,7 @@ existing feature when it shares its state, otherwise into a new folder with the 
 | Layer | Holds | May import | Must not import |
 |-------|-------|------------|-----------------|
 | `domain` | Immutable models and pure rules (merging, counters) | Dart, `collection`, `meta`, `tinode_dart_client` models, `webrtc_interface` types | Flutter, Riverpod, other layers |
-| `data` | Talking to the outside world: the server, the OS's network reports, WebRTC, the local cache and files | `domain`, `tinode_dart_client`, `web_socket`, `drift`, `crypto`, `mime`, platform plugins behind an interface (`connectivity_plus`, `flutter_webrtc`, `flutter_callkit_incoming`, `drift_flutter`, `path_provider`, `image_picker`, `file_picker`, `open_filex`, `record`, `just_audio`) | Flutter itself, Riverpod, `application`, `presentation` |
+| `data` | Talking to the outside world: the server, the OS's network reports, WebRTC, the local cache and files | `domain`, `tinode_dart_client`, `web_socket`, `drift`, `crypto`, `mime`, platform plugins behind an interface (`connectivity_plus`, `flutter_webrtc`, `flutter_callkit_incoming`, `drift_flutter`, `path_provider`, `image_picker`, `file_picker`, `open_filex`, `record`, `just_audio`), and `dart:ffi` for the system sound of iOS | Flutter itself, Riverpod, `application`, `presentation` |
 | `application` | Riverpod providers: state, use cases, the glue between data and UI | `domain`, `data`, `riverpod`, `riverpod_annotation` | Flutter, `flutter_riverpod`, `presentation` |
 | `presentation` | Widgets only | `domain`, `application`, Flutter, `flutter_riverpod`, `super_sliver_list` | `data` (except the composition root in `app/`) |
 
@@ -585,6 +588,21 @@ ChatPreview>>`):
    page brings the target. `firstSeq` and `lastSeq` count every seq seen, updates included, so
    catching up and marking read don't stall on them.
 
+**The sound of a message** (`MessageSoundController(topic)`, autoDispose, kept by the open chat's
+`ChatController`): someone else's live message in the open chat plays a short sound, also in a muted
+chat, as no notification tells of it there. Fetched messages, calls and updates make none. It is
+silent while the app is hidden, during a call and while the composer records, and plays once a second
+at most (`messageSoundInterval`). `deviceMessageSound` picks the player:
+
+- *Android and macOS*: `just_audio`, as a sound of the interface (`assistanceSonification`), so it is
+  silent when the phone is, and without the audio focus, so music goes on.
+- *iOS*: a system sound (`AudioServicesPlaySystemSoundWithCompletion`), called with `dart:ffi`. A
+  player would have to change the app's one audio session, which voice messages, videos, the camera
+  and calls set up each for themselves. The volume is the system's, so the file itself is quiet.
+- Elsewhere none.
+
+The file is made by `tool/make_sounds.dart`.
+
 **Starting a chat** (`FindController(scope)`, autoDispose, sync `Notifier<FindState>`):
 
 1. Each change of the input goes to `search`; after `findDebounce` (300 ms) without changes it asks
@@ -714,7 +732,7 @@ during a call doesn't end the call.
     `trying` (`calling`), `ringing` or silence, and each new state is passed on. Nothing plays before
     `placed` completes (`CallResources.mayPlayTones`). They play as call audio, so they follow the
     speaker button, and the player leaves the audio session to the call. The files are made by
-    `tool/make_call_tones.dart`.
+    `tool/make_sounds.dart`.
 
 **Push fetch** (`TinodeMessages.handlePush`, `handleMessagePush`), in the host's background
 handler, after `TinodeCalls.handlePush`, and for the pushes that arrive on screen, as Tinode's own

@@ -9,6 +9,7 @@ import 'package:tinode_flutter_chat/src/attachments/data/media_compressor.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/memory_file_store.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/call_media.dart';
 import 'package:tinode_flutter_chat/src/calls/domain/system_calls.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/message_sound.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 import 'package:tinode_flutter_chat/src/voice/domain/voice_player.dart';
@@ -19,6 +20,7 @@ import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 import 'fake_attachment_picker.dart';
 import 'fake_call_media.dart';
 import 'fake_media_compressor.dart';
+import 'fake_message_sound.dart';
 import 'fake_network_monitor.dart';
 import 'fake_system_calls.dart';
 import 'fake_tinode_session.dart';
@@ -38,6 +40,7 @@ Future<void> pumpTinodeChat(
   FakeNetworkMonitor? network,
   CallMediaFactory? callMedia,
   SystemCalls? systemCalls,
+  MessageSoundFactory? messageSound,
   SessionConnector? connector,
   ChatStoreOpener? storeOpener,
   MemoryFileStoreOpener? fileStoreOpener,
@@ -100,6 +103,7 @@ Future<void> pumpTinodeChat(
         network: network ?? FakeNetworkMonitor(),
         callMedia: callMedia ?? FakeCallMedia.new,
         systemCalls: systemCalls ?? FakeSystemCalls(),
+        messageSound: messageSound ?? FakeMessageSound.new,
         voiceRecorder: voiceRecorder ?? FakeVoiceRecorder.new,
         voicePlayer: voicePlayer ?? FakeVoicePlayer.new,
         voiceSpeedStorage: voiceSpeedStorage ?? MemoryVoiceSpeedStorage(),

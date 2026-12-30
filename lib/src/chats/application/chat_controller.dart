@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_members_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/message_sound_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/read_chats.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_message.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_state.dart';
@@ -83,9 +84,11 @@ class ChatController extends _$ChatController {
     _revealing = false;
     _olderMissed = false;
     final link = _Link();
-    // Alive as long as the chat: it syncs once attached.
+    // Alive as long as the chat: the members sync once attached, and
+    // messages that arrive sound.
     ref
       ..listen(chatMembersControllerProvider(topic), (_, _) {})
+      ..listen(messageSoundControllerProvider(topic), (_, _) {})
       ..listen(backgroundPolicyProvider, (_, shown) {
         if (!shown) {
           return;
