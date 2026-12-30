@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/app/presentation/auth_navigator.dart';
 import 'package:tinode_flutter_chat/src/app/presentation/chat_navigator.dart';
-import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
+import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_state.dart';
 import 'package:tinode_flutter_chat/src/session/presentation/connecting_view.dart';
 import 'package:tinode_flutter_chat/src/session/presentation/session_error_view.dart';
@@ -19,9 +19,7 @@ class SessionGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return switch (ref.watch(
-      sessionControllerProvider.select(SessionPhase.of),
-    )) {
+    return switch (ref.watch(sessionPhaseProvider)) {
       SessionPhase.connecting => const ConnectingView(),
       SessionPhase.awaitingLogin => const AuthNavigator(),
       SessionPhase.loggedIn => const ChatNavigator(),

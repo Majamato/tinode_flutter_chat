@@ -476,9 +476,11 @@ A screen with nothing to show yet shows its skeleton, never a centred spinner: b
   1.4 s. Only the band is painted over the bones, so each keeps its colour.
 - Screen readers hear "Loading…" once (a live region), not the bones; the skeleton takes no
   touches.
-- While the session connects at start-up, the chat list's skeleton shows under a bar reading
+- While a known user's session connects at start-up and the device keeps none of their chats, the
+  chat list's skeleton shows under a bar reading
   "Connecting…" with the search field's bone, and nothing to tap. The host's `appBarBuilder`
-  isn't asked for it.
+  isn't asked for it. With nobody logged in the login screen shows at once instead, never the
+  skeleton: a button's spinner covers what is left of the wait.
 - Paging shows bones too: three bubbles above the oldest message while older ones load, and one
   found message row at the end of a message search.
 - A spinner stays for what runs rather than loads: a busy button, an upload or download ring,

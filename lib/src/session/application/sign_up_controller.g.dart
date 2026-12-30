@@ -47,7 +47,7 @@ final class SignUpControllerProvider
   }
 }
 
-String _$signUpControllerHash() => r'34174a8386b064c4dc0f9568c77415c8ee779cf6';
+String _$signUpControllerHash() => r'2ad8b1f800ed377e28d1537bba3495746c7fe148';
 
 /// The sign-up form's submission: loading while it runs, an error when it
 /// failed. Success logs the new user in, which leaves the login screens.
@@ -264,7 +264,7 @@ final class SignUpNeedsEmailProvider
   }
 }
 
-String _$signUpNeedsEmailHash() => r'e5ecd6bee6acb11739222a4341f7cdbf772b920e';
+String _$signUpNeedsEmailHash() => r'3959af9a668fd2ac1eb88f14aa9680f669a18405';
 
 /// Whether the sign-up form has an email field: where the server needs an
 /// email, or where the host lets users give one.

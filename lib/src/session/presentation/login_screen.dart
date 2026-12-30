@@ -9,7 +9,8 @@ import 'package:tinode_flutter_chat/src/session/presentation/sign_up_form.dart';
 import 'package:tinode_flutter_chat/src/session/presentation/tinode_login_view.dart';
 
 /// The login screen, shown when the host gave no credentials or its token
-/// was rejected. It holds the side the user is on and offers the form for
+/// was rejected, also while the session still connects: the forms wait for
+/// it. It holds the side the user is on and offers the form for
 /// it, in the host's `loginBuilder` or, without one, in [DefaultLogin].
 /// Only one form is ever in the tree. Watches whether sign-up is offered.
 class LoginScreen extends ConsumerStatefulWidget {

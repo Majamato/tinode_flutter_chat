@@ -78,7 +78,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'7ebe2c0c625638f06074e3af8b54fb7ae75ddc5c';
+String _$sessionControllerHash() => r'b55cd2df255bc0dd2b3b60923f68e6c471216915';
 
 /// Owns the connection: connects, logs in with the remembered credentials,
 /// opens the user's cache and files and closes it all when rebuilt or

@@ -158,6 +158,61 @@ final class CurrentLoginProvider
 
 String _$currentLoginHash() => r'2aed4a3ebdcc101a0bb6ba12b27cfe056339cfa5';
 
+/// The screen the session gate shows. Without credentials nobody is logged
+/// in, whatever the link does: the login screen shows at once, and its forms
+/// wait for the connection. With them, a session that connects or failed
+/// never shows it: only a refused login does.
+
+@ProviderFor(sessionPhase)
+final sessionPhaseProvider = SessionPhaseProvider._();
+
+/// The screen the session gate shows. Without credentials nobody is logged
+/// in, whatever the link does: the login screen shows at once, and its forms
+/// wait for the connection. With them, a session that connects or failed
+/// never shows it: only a refused login does.
+
+final class SessionPhaseProvider
+    extends $FunctionalProvider<SessionPhase, SessionPhase, SessionPhase>
+    with $Provider<SessionPhase> {
+  /// The screen the session gate shows. Without credentials nobody is logged
+  /// in, whatever the link does: the login screen shows at once, and its forms
+  /// wait for the connection. With them, a session that connects or failed
+  /// never shows it: only a refused login does.
+  SessionPhaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sessionPhaseProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sessionPhaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<SessionPhase> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SessionPhase create(Ref ref) {
+    return sessionPhase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SessionPhase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SessionPhase>(value),
+    );
+  }
+}
+
+String _$sessionPhaseHash() => r'649264ecb12a8cff6d4d4068c7859bdb7be7d183';
+
 /// Why the session could not connect or stay connected, if it failed.
 
 @ProviderFor(sessionFailure)

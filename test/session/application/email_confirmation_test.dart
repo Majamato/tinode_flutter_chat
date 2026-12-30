@@ -71,12 +71,11 @@ void main() {
     expect(container.read(loginFailureProvider), isNull);
   });
 
-  test('a sign-up without the email the server needs is refused', () async {
+  test('a sign-up without the email the server needs is not sent', () async {
     expect(await signUp(email: ''), isFalse);
-    expect(
-      container.read(signUpFailureProvider),
-      ChatFailure.credentialsRefused,
-    );
+    expect(container.read(signUpFailureProvider), isNull);
+    expect(container.read(signUpControllerProvider).isLoading, isFalse);
+    expect(session.calls, isNot(contains(startsWith('createAccount'))));
   });
 
   test('a taken or malformed email says so; a taken login too', () async {

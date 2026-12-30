@@ -6,7 +6,8 @@ import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/error_retry_view.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 
-/// Shown when the session could not connect or lost its connection.
+/// Shown when a user's session could not connect or lost its connection.
+/// Without a user the login screen shows, and its form says so instead.
 class SessionErrorView extends ConsumerWidget {
   const SessionErrorView({super.key});
 

@@ -9,17 +9,26 @@ part of 'network_policy.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Turns the OS's network changes into checks of the link. Only a hint:
-/// the socket's own status decides what the user sees.
+/// the socket's own status decides what the user sees. While nobody is
+/// logged in, a network that comes back also retries a connection that
+/// failed: the login screen has no button for it, and learns from the server
+/// what to offer.
 
 @ProviderFor(NetworkPolicy)
 final networkPolicyProvider = NetworkPolicyProvider._();
 
 /// Turns the OS's network changes into checks of the link. Only a hint:
-/// the socket's own status decides what the user sees.
+/// the socket's own status decides what the user sees. While nobody is
+/// logged in, a network that comes back also retries a connection that
+/// failed: the login screen has no button for it, and learns from the server
+/// what to offer.
 final class NetworkPolicyProvider
     extends $NotifierProvider<NetworkPolicy, void> {
   /// Turns the OS's network changes into checks of the link. Only a hint:
-  /// the socket's own status decides what the user sees.
+  /// the socket's own status decides what the user sees. While nobody is
+  /// logged in, a network that comes back also retries a connection that
+  /// failed: the login screen has no button for it, and learns from the server
+  /// what to offer.
   NetworkPolicyProvider._()
     : super(
         from: null,
@@ -47,10 +56,13 @@ final class NetworkPolicyProvider
   }
 }
 
-String _$networkPolicyHash() => r'1b3255afab04214dc1853876610199ad4d26ec54';
+String _$networkPolicyHash() => r'257b136d85049687a4601f065e1cdf1f31eaee24';
 
 /// Turns the OS's network changes into checks of the link. Only a hint:
-/// the socket's own status decides what the user sees.
+/// the socket's own status decides what the user sees. While nobody is
+/// logged in, a network that comes back also retries a connection that
+/// failed: the login screen has no button for it, and learns from the server
+/// what to offer.
 
 abstract class _$NetworkPolicy extends $Notifier<void> {
   void build();

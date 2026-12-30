@@ -4,6 +4,7 @@ import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_state.dart';
+import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
 part 'sign_up_controller.g.dart';
@@ -17,6 +18,10 @@ class SignUpController extends _$SignUpController {
 
   /// A blank [email] gives none. Returns true when the account was made
   /// but its email waits for the mailed code: the form then asks for it.
+  ///
+  /// Only a connected server says that it needs an email. If it does and
+  /// [email] is blank, as the form didn't know yet, nothing is sent: the
+  /// form has the field by now.
   Future<bool> submit({
     required String login,
     required String password,
@@ -29,16 +34,19 @@ class SignUpController extends _$SignUpController {
 
     state = const AsyncLoading();
     final address = email.trim();
-    final result = await AsyncValue.guard(
-      () => ref
-          .read(sessionControllerProvider.notifier)
-          .signUp(
-            login: login.trim(),
-            password: password,
-            name: name.trim(),
-            email: address.isEmpty ? null : address,
-          ),
-    );
+    final sessions = ref.read(sessionControllerProvider.notifier);
+    final result = await AsyncValue.guard(() async {
+      final SessionAwaitingLogin(:session) = await sessions.awaitLogin();
+      if (address.isEmpty && _needsEmail(session)) {
+        return;
+      }
+      await sessions.signUp(
+        login: login.trim(),
+        password: password,
+        name: name.trim(),
+        email: address.isEmpty ? null : address,
+      );
+    });
     final confirm = result.error is CredentialsRequiredException;
     if (ref.mounted) {
       state = confirm ? const AsyncData(null) : result;
@@ -85,12 +93,14 @@ bool passwordResetOffered(Ref ref) {
 bool signUpNeedsEmail(Ref ref) => ref.watch(
   sessionControllerProvider.select(
     (s) => switch (s.value) {
-      SessionAwaitingLogin(:final session) =>
-        session.serverInfo.requiredCredentials.contains('email'),
+      SessionAwaitingLogin(:final session) => _needsEmail(session),
       _ => false,
     },
   ),
 );
+
+bool _needsEmail(TinodeSession session) =>
+    session.serverInfo.requiredCredentials.contains('email');
 
 /// Whether the sign-up form has an email field: where the server needs an
 /// email, or where the host lets users give one.

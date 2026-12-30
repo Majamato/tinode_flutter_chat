@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/session/application/background_policy.dart';
+import 'package:tinode_flutter_chat/src/session/application/credentials_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_controller.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
 
@@ -22,7 +23,10 @@ const networkProbeTimeout = Duration(seconds: 4);
 const networkProbeTimeoutInCall = Duration(seconds: 10);
 
 /// Turns the OS's network changes into checks of the link. Only a hint:
-/// the socket's own status decides what the user sees.
+/// the socket's own status decides what the user sees. While nobody is
+/// logged in, a network that comes back also retries a connection that
+/// failed: the login screen has no button for it, and learns from the server
+/// what to offer.
 @Riverpod(keepAlive: true)
 class NetworkPolicy extends _$NetworkPolicy {
   @override
@@ -43,7 +47,16 @@ class NetworkPolicy extends _$NetworkPolicy {
   }
 
   void _check({required bool available}) {
-    final session = ref.read(sessionControllerProvider).value?.session;
+    final state = ref.read(sessionControllerProvider);
+    if (state.hasError && !state.isLoading) {
+      if (available &&
+          ref.read(credentialsControllerProvider) == null &&
+          ref.read(backgroundPolicyProvider)) {
+        ref.read(sessionControllerProvider.notifier).reconnect();
+      }
+      return;
+    }
+    final session = state.value?.session;
     if (session == null) {
       return;
     }

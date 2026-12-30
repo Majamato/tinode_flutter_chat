@@ -52,14 +52,12 @@ class PasswordResetController extends _$PasswordResetController {
     if (state.busy) {
       return;
     }
-    final session = ref.read(sessionControllerProvider).value?.session;
-    if (session == null) {
-      state = state.failed(ChatFailure.connectionLost);
-      return;
-    }
     state = state.started();
     try {
-      final next = await step(session);
+      final current = await ref
+          .read(sessionControllerProvider.notifier)
+          .awaitLogin();
+      final next = await step(current.session);
       if (ref.mounted) {
         state = next;
       }

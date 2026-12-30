@@ -126,6 +126,20 @@ class SessionController extends _$SessionController {
     }
   }
 
+  /// The session that awaits login, once it is connected: the login screen
+  /// shows before that. It connects again if the last attempt failed, and
+  /// throws if this one does too, e.g. a `ServerUnreachableException`.
+  Future<SessionAwaitingLogin> awaitLogin() async {
+    if (state.hasError && !state.isLoading) {
+      ref.invalidateSelf();
+    }
+    final current = await future;
+    if (current is! SessionAwaitingLogin) {
+      throw StateError('No session is waiting for a login.');
+    }
+    return current;
+  }
+
   /// Logs in on a session that awaits login; [codes] confirm the user's
   /// email (password logins only). Failures, such as
   /// `CredentialsRequiredException` while the email waits for its code,
@@ -134,10 +148,8 @@ class SessionController extends _$SessionController {
     TinodeCredentials credentials, {
     Map<String, String> codes = const {},
   }) async {
-    final current = state.value;
-    if (current is! SessionAwaitingLogin) {
-      throw StateError('No session is waiting for a login.');
-    }
+    final current = await awaitLogin();
+    // After the wait, which may have started another build.
     final lifetime = BuildLifetime(ref);
     final result = await _login(current.session, credentials, codes: codes);
     if (!lifetime.isActive) {
@@ -159,10 +171,8 @@ class SessionController extends _$SessionController {
     required String name,
     String? email,
   }) async {
-    final current = state.value;
-    if (current is! SessionAwaitingLogin) {
-      throw StateError('No session is waiting for a login.');
-    }
+    final current = await awaitLogin();
+    // After the wait, which may have started another build.
     final lifetime = BuildLifetime(ref);
     final result = await current.session.createAccount(
       login: login,

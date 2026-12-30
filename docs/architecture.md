@@ -194,8 +194,8 @@ TinodeChat                      owns the container
          └ AppearanceScope      host appearance and appearanceExtra
           └ ChatThemeScope      adds TinodeChatTheme.fallback when the host has none
           └ SessionGate             watches the session phase only
-            ├ ConnectingView
-            ├ AuthNavigator         nested Navigator, only while awaiting login
+            ├ ConnectingView        with credentials, and no chats kept on the device
+            ├ AuthNavigator         nested Navigator, only while nobody is logged in
             │ ├ LoginScreen         first route: the mode, and in a Scaffold the host's
             │ │                     loginBuilder or DefaultLogin, around LoginForm
             │ │                     (ForgotPasswordLink) or SignUpForm
@@ -255,9 +255,17 @@ loggedIn   ── Disconnected(other) ────► failed
 failed     ── reconnect() ────────────► connecting      old session closed, token login
 ```
 
+**The first screen comes from what the device knows, never from the network.** Without credentials
+the gate shows the login screen from the first frame, also while the session above is connecting or
+has failed (`sessionPhaseProvider`), and the forms wait for the connection
+(`SessionController.awaitLogin`, which tries again after a failure). With credentials, a session that
+connects or fails never shows the login screen: only a refused login, a logout or a deleted account
+does. What only the server tells, such as whether it needs an email, reaches the form once connected.
+
 - `SessionController` (keepAlive `AsyncNotifier<SessionState>`) holds it. `SessionState` is sealed:
   `SessionAwaitingLogin(session, lastFailure)` or `SessionLoggedIn(session, login)`. Loading means
-  connecting, an error means failed. `SessionPhase.of` turns that into the gate's four screens.
+  connecting, an error means failed. `SessionPhase.of` names that, and `sessionPhaseProvider` turns
+  it into the gate's four screens.
 - `CredentialsController` remembers what to log in with. After any login it holds the session
   token, so a reconnect never needs the password.
 - **Per-user cache.** After a login the controller opens that user's cache
@@ -311,7 +319,8 @@ failed     ── reconnect() ────────────► connecting
 - **Network hints:** `NetworkMonitor` (data, over `connectivity_plus`: OS callbacks, no polling)
   reports network changes to `NetworkPolicy`. After 1 s of quiet (`networkSettle`) it probes a
   connected socket with a 4 s deadline, or retries at once while reconnecting with a network up.
-  A suspended or closed session is left alone. The hint never changes what the UI shows; only the
+  A suspended or closed session is left alone, but while nobody is logged in a connection that failed
+  is tried again once a network is up. The hint never changes what the UI shows; only the
   socket's status does.
 
 ## Data flow

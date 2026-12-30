@@ -6,10 +6,11 @@ import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_str
 import 'package:tinode_flutter_chat/src/shared/presentation/skeleton/skeleton_bone.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/tinode_app_bar.dart';
 
-/// Shown while the session connects (and logs in with known credentials):
-/// the chat list's skeleton, under a bar saying "Connecting…" with the
-/// search field's bone and nothing to tap. The host's `appBarBuilder` isn't
-/// asked, as nothing can open yet.
+/// Shown while the session connects and logs in with known credentials, when
+/// this device keeps no chats of the user to show meanwhile: the chat list's
+/// skeleton, under a bar saying "Connecting…" with the search field's bone
+/// and nothing to tap. The host's `appBarBuilder` isn't asked, as nothing can
+/// open yet. Without credentials the login screen shows instead.
 class ConnectingView extends StatelessWidget {
   const ConnectingView({super.key});
 

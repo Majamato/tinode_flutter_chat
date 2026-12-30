@@ -1,5 +1,9 @@
 ## Unreleased
 
+- **Behaviour change:** with nobody logged in, the login screen shows at once, also offline, and its forms wait for
+  the connection. The chat list's skeleton showed first, on a first start and after logging out, and a server out of
+  reach showed "Reconnect" instead of the login screen. A logged-in user's start is as before: without a network they
+  see their chats, never the login screen.
 - **New:** a call that an iPhone rings by itself, for one of Apple's call pushes (PushKit), is taken over by the
   chat, also in an app that was closed: it connects, tells the caller that the phone rings, and stops if the call is
   over or was answered elsewhere. An answer or a decline from before the chat ran counts too. The host needs a server

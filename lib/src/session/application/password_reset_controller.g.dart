@@ -48,7 +48,7 @@ final class PasswordResetControllerProvider
 }
 
 String _$passwordResetControllerHash() =>
-    r'118b255a350964d576c122ef14ef70c3334c3ae9';
+    r'c2ae82eefa3816e37d5b52f44bbb12085ddcced8';
 
 /// A forgotten password, reset from the login screens: [request] emails a
 /// code, [reset] sets the new password with it. Neither logs in.

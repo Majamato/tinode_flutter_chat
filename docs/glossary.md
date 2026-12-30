@@ -157,8 +157,9 @@ group", "lost group". *In code:* `ChatSummary.isFormer`, `Subscription.deleted`,
 `ChatStore.loseChat`, `FormerGroupException`, `ChatExit.deleteFormerGroup`.
 
 **Session phase**
-Which screen the session gate shows: connecting, awaiting login, logged in, failed.
-*In code:* `SessionPhase`.
+Which screen the session gate shows: connecting, awaiting login, logged in, failed. Without
+credentials it is awaiting login from the start, whatever the connection does.
+*In code:* `SessionPhase`, `sessionPhaseProvider`.
 
 **Failure**
 An error put in terms the UI can explain. *In code:* `ChatFailure`.

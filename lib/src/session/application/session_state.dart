@@ -45,7 +45,8 @@ final class SessionLoggedIn extends SessionState {
   List<Object?> get props => [session, userId, login];
 }
 
-/// The screen the session gate shows.
+/// Where the session stands. `sessionPhaseProvider` turns it into the screen
+/// the session gate shows.
 enum SessionPhase {
   connecting,
   awaitingLogin,
