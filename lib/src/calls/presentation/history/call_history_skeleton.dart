@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/history/call_history_tile.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/photo_row.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/skeleton/skeleton_bone.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/skeleton/skeleton_shimmer.dart';
 
@@ -47,54 +48,22 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 16),
-      child: Row(
+    return PhotoRow(
+      lineGap: 10,
+      photo: const SkeletonBone.circle(PhotoRow.photoRadius * 2),
+      title: SkeletonBone.line(widthFactor: name, height: 14),
+      time: const SkeletonBone.line(width: 36, height: 10),
+      subtitle: Row(
+        spacing: 5,
         children: [
-          const SkeletonBone.circle(48),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 10,
-                        children: [
-                          SkeletonBone.line(widthFactor: name, height: 14),
-                          Row(
-                            spacing: 4,
-                            children: [
-                              const SkeletonBone.circle(ChatIconSize.small),
-                              Expanded(
-                                child: SkeletonBone.line(widthFactor: status),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const SkeletonBone.line(width: 36, height: 10),
-                    // Where the chat button's icon sits.
-                    const SizedBox(width: 12),
-                    const SkeletonBone.circle(ChatIconSize.standard),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          const SkeletonBone.circle(ChatIconSize.small),
+          Expanded(child: SkeletonBone.line(widthFactor: status)),
         ],
+      ),
+      // The chat button's icon, in the button's own padding.
+      action: const Padding(
+        padding: EdgeInsets.all(12),
+        child: SkeletonBone.circle(ChatIconSize.standard),
       ),
     );
   }

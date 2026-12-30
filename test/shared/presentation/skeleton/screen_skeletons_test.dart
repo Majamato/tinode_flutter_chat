@@ -82,7 +82,7 @@ void main() {
 
     expect(rowHeightOf(tester, CallHistorySkeleton), CallHistoryTile.height);
     expect(
-      find.byWidgetPredicate((w) => w is SkeletonBone && w.width == 48),
+      find.byWidgetPredicate((w) => w is SkeletonBone && w.width == 56),
       findsAtLeastNWidgets(5),
     );
   });

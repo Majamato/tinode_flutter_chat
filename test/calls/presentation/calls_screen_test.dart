@@ -6,7 +6,12 @@ import 'package:tinode_flutter_chat/src/calls/presentation/history/call_history_
 import 'package:tinode_flutter_chat/src/calls/presentation/history/call_history_tile.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/history/calls_screen.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_screen.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_avatar.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_last_message_time.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_list_tile.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_title.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/photo_row.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 
 import '../../support/fake_tinode_session.dart';
@@ -72,6 +77,16 @@ void main() {
   Finder row(String name) => find.ancestor(
     of: find.text(name),
     matching: find.byType(CallHistoryTile),
+  );
+
+  Finder timeOf(Finder row) => find.byWidget(
+    (find
+                .descendant(of: row, matching: find.byType(PhotoRow))
+                .evaluate()
+                .single
+                .widget
+            as PhotoRow)
+        .time,
   );
 
   testWidgets('scrolling near the end reads the next page', (tester) async {
@@ -151,6 +166,48 @@ void main() {
     final missedColor = ThemeData().colorScheme.error;
     expect(nameColor('Bob'), missedColor);
     expect(nameColor('Carol'), isNot(missedColor));
+  });
+
+  testWidgets('a call is laid out as a chat of the chat list', (tester) async {
+    await openCalls(tester);
+
+    // The chats tab is hidden behind the calls, still laid out.
+    final chatRow = find.byType(ChatListTile, skipOffstage: false).first;
+    final callRow = find.byType(CallHistoryTile).first;
+    Rect inRow(Finder row, Type part) => tester
+        .getRect(
+          find.descendant(
+            of: row,
+            matching: find.byType(part, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .shift(-tester.getTopLeft(row));
+
+    expect(tester.getSize(callRow), tester.getSize(chatRow));
+    expect(inRow(callRow, ChatAvatar), inRow(chatRow, ChatAvatar));
+    expect(
+      inRow(callRow, ChatTitle).topLeft,
+      inRow(chatRow, ChatTitle).topLeft,
+    );
+    expect(
+      tester.getCenter(timeOf(callRow)).dy - tester.getTopLeft(callRow).dy,
+      inRow(chatRow, ChatLastMessageTime).center.dy,
+    );
+  });
+
+  testWidgets('the time takes no room from how the call went', (tester) async {
+    tester.view
+      ..physicalSize = const Size(393, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openCalls(tester);
+
+    final how = tester.getRect(
+      find.text('${strings.voiceCall} · ${strings.callMissed}'),
+    );
+    // The test font is wide enough to fill the line, under the time.
+    expect(how.right, greaterThan(tester.getRect(timeOf(row('Bob'))).left));
   });
 
   testWidgets('a tap calls back by the same kind', (tester) async {

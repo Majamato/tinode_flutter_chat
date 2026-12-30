@@ -118,7 +118,7 @@ lib/
     shared/                       used by several features
       domain/                     ValueObject, ChatFailure, TinodeScreen
       application/                BuildLifetime
-      presentation/               theme, strings, time format, error view, LoadMoreRow,
+      presentation/               theme, strings, time format, error view, LoadMoreRow, PhotoRow,
                                   sheets (showChatSheet, ChatSheet, ChatSheetAction,
                                   ConfirmSheet),
                                   notices (ChatNotices, ChatNotice),

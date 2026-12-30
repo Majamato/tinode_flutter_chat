@@ -203,11 +203,11 @@ them.
   it reads as a state rather than a name. It turns back as soon as the link is. Nothing else
   moves: there is no strip or banner, and the bar keeps its height. Screen readers announce it
   (a live region).
-- Rows are 76 px: a 56 px avatar with the presence dot; the name (`titleMedium` at 16), a muted
-  icon, the ticks of the user's own last message (read in `linkColor`) and the time (`bodySmall`,
-  in `linkColor` while unread, else `outline`); then the preview (`bodyMedium` in `outline`) and
-  the unread badge (a 22 px stadium in `unreadBadgeColor`, `mutedBadgeColor` when muted). The
-  divider (`outlineVariant`) runs under the text only.
+- Rows (`PhotoRow`, shared with the calls history) are 76 px: a 56 px avatar with the presence dot;
+  the name (`titleMedium` at 16), a muted icon, the ticks of the user's own last message (read in
+  `linkColor`) and the time (`bodySmall`, in `linkColor` while unread, else `outline`); then the
+  preview (`bodyMedium` in `outline`) and the unread badge (a 22 px stadium in `unreadBadgeColor`,
+  `mutedBadgeColor` when muted). The divider (`outlineVariant`) runs under the text only.
 - Preview icons, 16 px in `iconPassiveColor`: a mic for voice, a doc for files, a phone or camera for
   calls (`missedCallColor` when missed); a photo shows its inline thumbnail (18 px, radius 4).
   In groups the sender comes first, in `onSurface` 600.
@@ -242,13 +242,13 @@ them.
 ## Calls history
 
 - The calls of direct chats, newest first, scrolling under a "Calls" glass app bar with a 40 px
-  search pill under it, as on the chat list (`SearchPill`): 72 px rows with a
-  48 px avatar, the chat's name (`missedCallColor` when the user missed the call), then the
-  direction arrow (bent when the call didn't happen), the kind and how it went ("Voice call ·
-  4:12", "Video call · Missed") in `outline`, the time as in the chat list, and a button to the
-  chat in `iconColor`. A tap calls back, by the same kind, or the other when the host leaves that
-  one out. Pull to fetch again. While older calls are left, one skeleton row ends the list, and
-  the next 50 load as it comes within a screen of view.
+  search pill under it, as on the chat list (`SearchPill`). Rows are laid out as the chat list's
+  (`PhotoRow`: 76 px, a 56 px avatar): the chat's name (`missedCallColor` when the user missed the
+  call) and the time; then the direction arrow (bent when the call didn't happen), the kind and how
+  it went ("Voice call · 4:12", "Video call · Missed") in `outline`. After both lines comes a button
+  to the chat in `iconColor`; there is no presence dot. A tap calls back, by the same kind, or the
+  other when the host leaves that one out. Pull to fetch again. While older calls are left, one
+  skeleton row ends the list, and the next 50 load as it comes within a screen of view.
 - The pill opens the **call search**: the back chevron and a field on a `GlassField`
   ("Search calls"), then the same rows for the calls of the whole call log, filtered by the
   chat's name as the user types and loading 50 at a time as the tab does, or "No calls found"
@@ -479,12 +479,12 @@ cached; last seen is cached. None of it shows while the host turns presence off
 A screen with nothing to show yet shows its skeleton, never a centred spinner: bones
 (`SkeletonBone`) laid out like its content, so the content replaces them without a jump.
 
-- Each copies its screen's real sizes and padding, under the bars: the chat list's 76 px rows
-  (a 56 px circle, the name and time, the preview, the divider under the text), a chat's bubbles
-  on both sides in runs (`bubbleRadius`, at most 78 % wide, `sameRunGap` and `newRunGap`), the
-  calls history's 72 px rows, the profile's photo, field and button, and the rows of people and
-  message search. Lines are stadiums shorter than their text, their widths varied from a fixed
-  list, so the rows don't look stamped and don't change between frames.
+- Each copies its screen's real sizes and padding, under the bars: the chat list's 76 px rows (a 56
+  px circle, the name and time, the preview, the divider under the text), a chat's bubbles on both
+  sides in runs (`bubbleRadius`, at most 78 % wide, `sameRunGap` and `newRunGap`), the calls
+  history's rows, as tall as the chats', the profile's photo, field and button, and the rows of
+  people and message search. Lines are stadiums shorter than their text, their widths varied from a
+  fixed list, so the rows don't look stamped and don't change between frames.
 - Bones are `skeletonColor` (`ChatNeutrals.skeleton`); a chat's are the bubbles' own colours, on
   the wallpaper.
 - **Shimmer** (`SkeletonShimmer`): one band of `skeletonHighlightColor` (a chat's: the

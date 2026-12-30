@@ -1,5 +1,7 @@
 ## Unreleased
 
+- The rows of the calls history and the call search are laid out as the chat list's: as tall, with as big a photo, and
+  the time next to the name, which leaves room for how the call went ("Voice call · Declined" was cut on a phone).
 - **New:** a message that arrives in the open chat makes a short, soft sound, also in a muted chat. It follows the
   phone's silent mode and leaves music alone, and there is none during a call or while a voice message is recorded.
   It needs the `ffi` package.

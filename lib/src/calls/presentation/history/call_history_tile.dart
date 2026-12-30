@@ -12,20 +12,20 @@ import 'package:tinode_flutter_chat/src/shared/presentation/chat_time_format.dar
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/photo_row.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
-/// One call, 72 px tall, in the calls history or the call search: the
-/// chat's avatar and name (in the missed-call colour when the user missed
-/// it), the direction, kind and how it went, the time, and a button to the
-/// chat. A tap calls back, by the same kind when the host offers it, while
-/// the chat can be called and no other call runs. Watches the host's call
-/// kinds, whether the chat can be called and whether a call runs; its row
-/// watches the call.
+/// One call in the calls history or the call search, a [PhotoRow] as in the
+/// chat list: the chat's avatar and name (in the missed-call colour when
+/// the user missed it) and the time; the direction, kind and how it went;
+/// and a button to the chat. A tap calls back, by the same kind when the
+/// host offers it, while the chat can be called and no other call runs.
+/// Watches the host's call kinds, whether the chat can be called and
+/// whether a call runs; its row watches the call.
 class CallHistoryTile extends ConsumerWidget {
   const CallHistoryTile({required this.entry, super.key});
 
-  static const height = 72.0;
-  static const _avatarRadius = 24.0;
+  static const double height = PhotoRow.height;
 
   final CallHistoryEntry entry;
 
@@ -57,89 +57,44 @@ class CallHistoryTile extends ConsumerWidget {
                     .read(callControllerProvider.notifier)
                     .start(topic, audioOnly: audioOnly),
               ),
-        child: SizedBox(
-          height: height,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 16),
-            child: Row(
-              children: [
-                ChatAvatar(topic: topic, radius: _avatarRadius),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 3,
-                              children: [
-                                DefaultTextStyle.merge(
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontSize: 16,
-                                    color: entry.missed
-                                        ? chat.missedCallColor
-                                        : null,
-                                  ),
-                                  child: ChatTitle(topic: topic),
-                                ),
-                                Row(
-                                  spacing: 4,
-                                  children: [
-                                    Icon(
-                                      call.icon(
-                                        TinodeChatIcons.of(context),
-                                        outgoing: entry.outgoing,
-                                      ),
-                                      size: ChatIconSize.small,
-                                      color: accent,
-                                    ),
-                                    Flexible(
-                                      child: Text(
-                                        how,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(color: muted),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            MaterialLocalizations.of(context).chatListTime(
-                              entry.time,
-                              yesterday: strings.yesterday,
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: strings.openChat,
-                            color: chat.iconColor,
-                            onPressed: () => ChatScreen.open(context, topic),
-                            icon: Icon(TinodeChatIcons.of(context).openChat),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+        child: PhotoRow(
+          photo: ChatAvatar(topic: topic, radius: PhotoRow.photoRadius),
+          title: DefaultTextStyle.merge(
+            style: TextStyle(color: entry.missed ? chat.missedCallColor : null),
+            child: ChatTitle(topic: topic),
+          ),
+          time: Text(
+            MaterialLocalizations.of(
+              context,
+            ).chatListTime(entry.time, yesterday: strings.yesterday),
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+          subtitle: Row(
+            spacing: 5,
+            children: [
+              Icon(
+                call.icon(
+                  TinodeChatIcons.of(context),
+                  outgoing: entry.outgoing,
                 ),
-              ],
-            ),
+                size: ChatIconSize.small,
+                color: accent,
+              ),
+              Flexible(
+                child: Text(
+                  how,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                ),
+              ),
+            ],
+          ),
+          action: IconButton(
+            tooltip: strings.openChat,
+            color: chat.iconColor,
+            onPressed: () => ChatScreen.open(context, topic),
+            icon: Icon(TinodeChatIcons.of(context).openChat),
           ),
         ),
       ),
