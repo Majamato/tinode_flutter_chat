@@ -355,7 +355,9 @@ yet (its cache uses `dart:io`).
 - **iOS** (`ios/Runner/Info.plist`): `NSPhotoLibraryUsageDescription` (photos and videos to
   send), `NSPhotoLibraryAddUsageDescription` (saving what the camera takes),
   `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` (already there for calls) for the
-  Camera entry, which records sound with its videos.
+  Camera entry, which records sound with its videos. `NSLocationWhenInUseUsageDescription` too:
+  the package never asks for the location, but `camerawesome` has code that can, and Apple
+  answers an upload without that text with ITMS-90683.
 - **Android:** photos and videos open the system photo picker, a sheet over the app; the
   package turns it on itself. `MainActivity` must not be `android:launchMode="singleInstance"`:
   Android then opens every picker (photos and files) as a separate app and answers "cancelled"
