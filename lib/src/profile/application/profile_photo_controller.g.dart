@@ -9,20 +9,23 @@ part of 'profile_photo_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// A new profile photo: picked from [AttachmentSource.gallery] or the
-/// camera, uploaded, then set in the profile by ref. Loading while it runs,
-/// an error when it failed. Only the photo button watches it.
+/// camera, shrunk as the chat's photos, uploaded, then set in the profile by
+/// ref. Loading while it runs, an error when it failed. Only the photo button
+/// watches it.
 
 @ProviderFor(ProfilePhotoController)
 final profilePhotoControllerProvider = ProfilePhotoControllerProvider._();
 
 /// A new profile photo: picked from [AttachmentSource.gallery] or the
-/// camera, uploaded, then set in the profile by ref. Loading while it runs,
-/// an error when it failed. Only the photo button watches it.
+/// camera, shrunk as the chat's photos, uploaded, then set in the profile by
+/// ref. Loading while it runs, an error when it failed. Only the photo button
+/// watches it.
 final class ProfilePhotoControllerProvider
     extends $NotifierProvider<ProfilePhotoController, AsyncValue<void>> {
   /// A new profile photo: picked from [AttachmentSource.gallery] or the
-  /// camera, uploaded, then set in the profile by ref. Loading while it runs,
-  /// an error when it failed. Only the photo button watches it.
+  /// camera, shrunk as the chat's photos, uploaded, then set in the profile by
+  /// ref. Loading while it runs, an error when it failed. Only the photo button
+  /// watches it.
   ProfilePhotoControllerProvider._()
     : super(
         from: null,
@@ -51,11 +54,12 @@ final class ProfilePhotoControllerProvider
 }
 
 String _$profilePhotoControllerHash() =>
-    r'4375d26bf6ad88656fa6ca612bee1bb939451231';
+    r'8f5a2ed67b6fb26b82b3c4a0dcfd500c263afc63';
 
 /// A new profile photo: picked from [AttachmentSource.gallery] or the
-/// camera, uploaded, then set in the profile by ref. Loading while it runs,
-/// an error when it failed. Only the photo button watches it.
+/// camera, shrunk as the chat's photos, uploaded, then set in the profile by
+/// ref. Loading while it runs, an error when it failed. Only the photo button
+/// watches it.
 
 abstract class _$ProfilePhotoController extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();
@@ -75,49 +79,48 @@ abstract class _$ProfilePhotoController extends $Notifier<AsyncValue<void>> {
   }
 }
 
-/// Why the last photo change failed, if it did.
+/// What the last photo change failed with, if it did.
 
-@ProviderFor(profilePhotoFailure)
-final profilePhotoFailureProvider = ProfilePhotoFailureProvider._();
+@ProviderFor(profilePhotoError)
+final profilePhotoErrorProvider = ProfilePhotoErrorProvider._();
 
-/// Why the last photo change failed, if it did.
+/// What the last photo change failed with, if it did.
 
-final class ProfilePhotoFailureProvider
-    extends $FunctionalProvider<ChatFailure?, ChatFailure?, ChatFailure?>
-    with $Provider<ChatFailure?> {
-  /// Why the last photo change failed, if it did.
-  ProfilePhotoFailureProvider._()
+final class ProfilePhotoErrorProvider
+    extends $FunctionalProvider<Object?, Object?, Object?>
+    with $Provider<Object?> {
+  /// What the last photo change failed with, if it did.
+  ProfilePhotoErrorProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'profilePhotoFailureProvider',
+        name: r'profilePhotoErrorProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$profilePhotoFailureHash();
+  String debugGetCreateSourceHash() => _$profilePhotoErrorHash();
 
   @$internal
   @override
-  $ProviderElement<ChatFailure?> $createElement($ProviderPointer pointer) =>
+  $ProviderElement<Object?> $createElement($ProviderPointer pointer) =>
       $ProviderElement(pointer);
 
   @override
-  ChatFailure? create(Ref ref) {
-    return profilePhotoFailure(ref);
+  Object? create(Ref ref) {
+    return profilePhotoError(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ChatFailure? value) {
+  Override overrideWithValue(Object? value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<ChatFailure?>(value),
+      providerOverride: $SyncValueProvider<Object?>(value),
     );
   }
 }
 
-String _$profilePhotoFailureHash() =>
-    r'52ccbc089462564073165629b2d80cd462530fb2';
+String _$profilePhotoErrorHash() => r'65cb0c977162b70711cb76032b17e4b38f71dfd4';

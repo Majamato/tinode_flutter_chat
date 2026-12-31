@@ -77,7 +77,8 @@ lib/
                                   (open_filex), MediaCompressor (v_video_compressor,
                                   flutter_image_compress), GallerySaver (gal)
       application/                attachmentFile, FileDownloadController,
-                                  AttachmentProgressController, stagedFile, fileStoreOpener,
+                                  AttachmentProgressController, stagedFile, AvatarPhotoPreparer,
+                                  fileStoreOpener,
                                   attachmentPicker, fileOpener, mediaCompressor, gallerySaver,
                                   tinodeAttachmentLimits
       presentation/               image, video and file bubbles, image viewer, video player,
@@ -861,17 +862,20 @@ online only, and drops the chat from the list; the screen then goes back to the 
 
 **Profile** (`ProfileScreen`, from the chat list's menu): read from `me` online only
 (`ProfileController`). Name and note are saved with `Profile.copyWith`, so other theCard fields
-survive; a new photo is picked like an attachment, uploaded, and set by ref. It also offers the
+survive; a new photo is picked like an attachment, made a JPEG within `TinodeAttachmentLimits`
+(`AvatarPhotoPreparer`, also for a new group's photo, as the picker leaves a PNG as it is on iOS), checked against
+the server's limit, uploaded, and set by ref. It also offers the
 password change (with an optional new login) and deleting the account, after asking.
 
 ## Errors
 
 `ChatFailure.of(error)` maps any error to a small enum the UI can explain
 (`unreachable`, `connectionLost`, `badCredentials`, `timeout`, `rejected`, `unexpected`,
-`tooLarge`, `gone`), `ChatFailure.ofAccount` adds `loginTaken` (409) and `credentialsRefused`
+`tooLarge`, `uploadInterrupted`, `photoUnreadable`, `pickerAccessDenied`, `gone`), `ChatFailure.ofAccount` adds `loginTaken` (409) and `credentialsRefused`
 (422), `emailTaken`, `invalidEmail` for sign-up and password changes, the password reset maps a refused code to `wrongCode`,
 and
-`failureMessage` turns it into the host's `TinodeChatStrings`.
+`failureMessage` turns it into the host's `TinodeChatStrings`. For a photo, a video or a file,
+`attachmentErrorMessage` also names the limit it is over.
 
 | Where | Shown as |
 |-------|----------|

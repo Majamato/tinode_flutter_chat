@@ -18,6 +18,28 @@ enum AttachmentSource {
   file,
 }
 
+/// A picked photo can't be read, e.g. its file is damaged or of a kind this
+/// device can't decode; [reason] is the plugin's.
+final class PhotoUnreadableException implements Exception {
+  const PhotoUnreadableException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'PhotoUnreadableException($reason)';
+}
+
+/// The user, or the device's restrictions, don't let the app use the camera
+/// or the photos; [reason] is the plugin's.
+final class PickerAccessDeniedException implements Exception {
+  const PickerAccessDeniedException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'PickerAccessDeniedException($reason)';
+}
+
 /// A file the user picked to send, before it is staged.
 @immutable
 final class PickedFile {

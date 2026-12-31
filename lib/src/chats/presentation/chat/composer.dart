@@ -4,14 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tinode_flutter_chat/src/attachments/presentation/file_size_label.dart';
+import 'package:tinode_flutter_chat/src/attachments/presentation/attachment_error_message.dart';
 import 'package:tinode_flutter_chat/src/chats/application/send_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/typing_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/attach_button.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/send_button.dart';
-import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/chat_time_format.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_surface.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/message_field.dart';
@@ -143,16 +140,10 @@ class _ComposerState extends ConsumerState<Composer> {
 
   void _onSendState(AsyncValue<void>? previous, AsyncValue<void> next) {
     if (next case AsyncError(:final error) when previous is! AsyncError) {
-      final strings = TinodeChatStrings.of(context);
-      final message = switch (error) {
-        FileTooLargeException(:final limit) => strings.fileTooLargeLimit(
-          fileSizeLabel(limit),
-        ),
-        VideoTooLongException(:final limit) => strings.videoTooLongLimit(
-          formatCallDuration(limit),
-        ),
-        _ => failureMessage(strings, ChatFailure.of(error)),
-      };
+      final message = attachmentErrorMessage(
+        TinodeChatStrings.of(context),
+        error,
+      );
       ChatNotices.of(context).failure(message);
     }
   }

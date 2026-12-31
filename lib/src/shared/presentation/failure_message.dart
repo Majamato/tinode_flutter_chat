@@ -19,4 +19,7 @@ String failureMessage(TinodeChatStrings strings, ChatFailure failure) =>
       ChatFailure.wrongCode => strings.wrongResetCode,
       ChatFailure.gone => strings.chatGone,
       ChatFailure.unsupportedFormat => strings.unsupportedVideoFormat,
+      ChatFailure.uploadInterrupted => strings.uploadInterrupted,
+      ChatFailure.photoUnreadable => strings.photoUnreadable,
+      ChatFailure.pickerAccessDenied => strings.pickerAccessDenied,
     };

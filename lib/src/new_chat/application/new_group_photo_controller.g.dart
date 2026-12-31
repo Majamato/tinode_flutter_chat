@@ -9,20 +9,23 @@ part of 'new_group_photo_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// The photo picked for a new group, from [AttachmentSource.gallery] or
-/// the camera: loading while it is read, an error when picking failed.
+/// the camera: loading while it is read and shrunk as the chat's photos, an
+/// error when that or picking failed.
 /// Nothing is uploaded until the group is created.
 
 @ProviderFor(NewGroupPhotoController)
 final newGroupPhotoControllerProvider = NewGroupPhotoControllerProvider._();
 
 /// The photo picked for a new group, from [AttachmentSource.gallery] or
-/// the camera: loading while it is read, an error when picking failed.
+/// the camera: loading while it is read and shrunk as the chat's photos, an
+/// error when that or picking failed.
 /// Nothing is uploaded until the group is created.
 final class NewGroupPhotoControllerProvider
     extends
         $NotifierProvider<NewGroupPhotoController, AsyncValue<GroupPhoto?>> {
   /// The photo picked for a new group, from [AttachmentSource.gallery] or
-  /// the camera: loading while it is read, an error when picking failed.
+  /// the camera: loading while it is read and shrunk as the chat's photos, an
+  /// error when that or picking failed.
   /// Nothing is uploaded until the group is created.
   NewGroupPhotoControllerProvider._()
     : super(
@@ -52,10 +55,11 @@ final class NewGroupPhotoControllerProvider
 }
 
 String _$newGroupPhotoControllerHash() =>
-    r'5c5007fa8fd58f1a60f325cae3fc61773aedb8f1';
+    r'f2b3102db83faa7952712708e22230d27eb7f0fd';
 
 /// The photo picked for a new group, from [AttachmentSource.gallery] or
-/// the camera: loading while it is read, an error when picking failed.
+/// the camera: loading while it is read and shrunk as the chat's photos, an
+/// error when that or picking failed.
 /// Nothing is uploaded until the group is created.
 
 abstract class _$NewGroupPhotoController

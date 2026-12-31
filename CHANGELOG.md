@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **Fix:** a large PNG, such as a 16-bit screenshot, could not be set as a profile photo from an iPhone: the image
+  picker leaves a PNG as it is there, and it went up over the server's limit. The photos of profiles and new groups
+  now become JPEGs within `TinodeAttachmentLimits`, as the chat's do, without the original's location. A PNG loses
+  its transparency; a GIF stays as it is.
+- **Fix:** a photo that can't be set says why: it is over the server's limit (and which), the connection was cut
+  halfway, it can't be read, or the app may not use the camera or the photos. It said "Cannot reach the chat server."
+  or "Something went wrong." New texts: `TinodeChatStrings.uploadInterrupted`, `photoUnreadable` and
+  `pickerAccessDenied`.
 - The rows of the calls history and the call search are laid out as the chat list's: as tall, with as big a photo, and
   the time next to the name, which leaves room for how the call went ("Voice call · Declined" was cut on a phone).
 - **New:** a message that arrives in the open chat makes a short, soft sound, also in a muted chat. It follows the

@@ -11,7 +11,9 @@ abstract interface class AttachmentPicker {
   /// Whether this device can take a photo here; desktops can't.
   bool get hasCamera;
 
-  /// What the user picked from [source]; null when they cancelled.
+  /// What the user picked from [source]; null when they cancelled. Throws
+  /// [PickerAccessDeniedException] when the app may not use it, and
+  /// [PhotoUnreadableException] for a picture that can't be read.
   Future<PickedFile?> pick(AttachmentSource source);
 
   /// The photo or video the in-app camera took, at [path].
@@ -42,8 +44,33 @@ final class PluginAttachmentPicker implements AttachmentPicker {
   @override
   bool get hasCamera => _images.supportsImageSource(ImageSource.camera);
 
+  /// How a refusal to use the camera or the photos starts.
+  static final _accessDenied = RegExp(
+    r'^PlatformException\((camera|photo)_access_(denied|restricted)',
+  );
+
   @override
   Future<PickedFile?> pick(AttachmentSource source) async {
+    try {
+      return await _pick(source);
+    } on Exception catch (e, stackTrace) {
+      // A PlatformException, told by its text, which starts with the
+      // plugin's code: the data layer may not import Flutter's own.
+      final reason = e.toString();
+      if (_accessDenied.hasMatch(reason)) {
+        Error.throwWithStackTrace(
+          PickerAccessDeniedException(reason),
+          stackTrace,
+        );
+      }
+      if (reason.startsWith('PlatformException(invalid_image')) {
+        Error.throwWithStackTrace(PhotoUnreadableException(reason), stackTrace);
+      }
+      rethrow;
+    }
+  }
+
+  Future<PickedFile?> _pick(AttachmentSource source) async {
     switch (source) {
       case AttachmentSource.gallery || AttachmentSource.camera:
         final image = await _images.pickImage(

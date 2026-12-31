@@ -21,19 +21,23 @@ void main() {
   NewGroupPhotoController controller() =>
       container.read(newGroupPhotoControllerProvider.notifier);
 
-  test('a picked image is kept with its bytes, not uploaded', () async {
-    picker.next = pickedFile(
-      'me.png',
-      [1, 2, 3],
-      mimeType: 'image/png',
-      isImage: true,
-    );
-    await controller().pick(AttachmentSource.camera);
-    final photo = container.read(newGroupPhotoControllerProvider).value;
-    expect(photo?.file.name, 'me.png');
-    expect(photo?.preview, [1, 2, 3]);
-    expect(picker.picks, [AttachmentSource.camera]);
-  });
+  test(
+    'a picked image is kept as a JPEG with its bytes, not uploaded',
+    () async {
+      picker.next = pickedFile(
+        'me.png',
+        [1, 2, 3],
+        mimeType: 'image/png',
+        isImage: true,
+      );
+      await controller().pick(AttachmentSource.camera);
+      final photo = container.read(newGroupPhotoControllerProvider).value;
+      expect(photo?.file.name, 'me.jpg');
+      expect(photo?.file.mimeType, 'image/jpeg');
+      expect(photo?.preview, [1, 2, 3]);
+      expect(picker.picks, [AttachmentSource.camera]);
+    },
+  );
 
   test('cancelling keeps the photo already picked', () async {
     picker.next = pickedFile(
@@ -46,7 +50,7 @@ void main() {
     await controller().pick(AttachmentSource.gallery);
     expect(
       container.read(newGroupPhotoControllerProvider).value?.file.name,
-      'a.png',
+      'a.jpg',
     );
   });
 

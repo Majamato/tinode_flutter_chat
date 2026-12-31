@@ -245,6 +245,26 @@ void main() {
     expect(find.text(strings.selectedCount(1)), findsNothing);
   });
 
+  testWidgets('a group photo over the limit names the limit', (tester) async {
+    session.serverInfo = const ServerInfo(
+      version: '0.25',
+      maxFileUploadSize: 4,
+    );
+    final picker = FakeAttachmentPicker(hasCamera: false)
+      ..next = pickedFile(
+        'hills.png',
+        pngBytes,
+        mimeType: 'image/png',
+        isImage: true,
+      );
+    await openAddMembers(tester, picker: picker);
+    await next(tester);
+
+    await tester.tap(find.byTooltip(strings.groupPhoto));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.fileTooLargeLimit('4 B')), findsOneWidget);
+  });
+
   testWidgets('the group gets the photo picked', (tester) async {
     final picker = FakeAttachmentPicker(hasCamera: false)
       ..next = pickedFile(
@@ -267,9 +287,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       session.calls,
-      containsAllInOrder(['upload hills.png', 'createGroup Hikers']),
+      containsAllInOrder(['upload hills.jpg', 'createGroup Hikers']),
     );
-    expect(session.chats.last.public?.photo?.type, 'png');
+    expect(session.chats.last.public?.photo?.type, 'jpeg');
   });
 
   testWidgets('a member the server refuses is reported', (tester) async {

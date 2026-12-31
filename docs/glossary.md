@@ -506,8 +506,9 @@ Shrinking a photo or video the user sends, on the device, before its upload: a p
 to a JPEG, a video re-encoded as H.264 MP4, once more and smaller when the encoder overshot the
 limit. Part of the outbox, one at a time and whether online
 or not; its bubble shows meanwhile. An app closed during it compresses again from the start. GIFs
-and files are not compressed.
-*In code:* `MediaCompressor`, `OutgoingAttachment.pendingCompression`, `CachedTinodeSession`
+and files are not compressed. The photo of a profile or a new group is scaled down the same way, as
+it is picked, outside the outbox.
+*In code:* `MediaCompressor`, `AvatarPhotoPreparer`, `OutgoingAttachment.pendingCompression`, `CachedTinodeSession`
 (`_runCompressions`).
 
 **Attachment limits**

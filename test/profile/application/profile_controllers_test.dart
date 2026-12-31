@@ -103,13 +103,38 @@ void main() {
         .change(AttachmentSource.camera);
 
     expect(picker.picks, [AttachmentSource.camera]);
-    expect(session.calls, contains('upload me.png'));
+    expect(session.calls, contains('upload me.jpg'));
     final photo = session.profile?.photo;
-    expect(photo?.type, 'png');
+    expect(photo?.type, 'jpeg');
     expect(photo?.ref, startsWith('/v0/file/s/fake'));
     expect(
       container.read(profileControllerProvider).value?.photo?.ref,
       photo?.ref,
+    );
+  });
+
+  test('a photo over the limit is not uploaded, and says so', () async {
+    await container.read(profileControllerProvider.future);
+    session.serverInfo = const ServerInfo(
+      version: '0.25',
+      maxFileUploadSize: 4,
+    );
+    picker.next = pickedFile(
+      'me.png',
+      pngBytes,
+      mimeType: 'image/png',
+      isImage: true,
+    );
+
+    await container
+        .read(profilePhotoControllerProvider.notifier)
+        .change(AttachmentSource.gallery);
+
+    expect(session.calls, isNot(contains(startsWith('upload'))));
+    expect(session.profile?.photo, isNull);
+    expect(
+      container.read(profilePhotoErrorProvider),
+      isA<FileTooLargeException>().having((e) => e.limit, 'limit', 4),
     );
   });
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tinode_flutter_chat/src/attachments/presentation/attachment_error_message.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_screen.dart';
 import 'package:tinode_flutter_chat/src/new_chat/application/new_group_controller.dart';
 import 'package:tinode_flutter_chat/src/new_chat/application/new_group_members_controller.dart';
@@ -9,9 +10,7 @@ import 'package:tinode_flutter_chat/src/new_chat/application/new_group_photo_con
 import 'package:tinode_flutter_chat/src/new_chat/presentation/create_group_button.dart';
 import 'package:tinode_flutter_chat/src/new_chat/presentation/group_photo_button.dart';
 import 'package:tinode_flutter_chat/src/new_chat/presentation/picked_members_card.dart';
-import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/tinode_screen.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_scaffold.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
@@ -70,7 +69,7 @@ class _NewGroupScreenState extends ConsumerState<NewGroupScreen> {
 
   void _showFailure(Object error) {
     final strings = TinodeChatStrings.of(context);
-    final message = failureMessage(strings, ChatFailure.of(error));
+    final message = attachmentErrorMessage(strings, error);
     ChatNotices.of(context).failure(message);
   }
 

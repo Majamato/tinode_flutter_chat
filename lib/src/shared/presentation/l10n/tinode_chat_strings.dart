@@ -181,6 +181,12 @@ class TinodeChatStrings {
     this.videoTooLongLimit = _videoTooLongLimit,
     this.unsupportedVideoFormat =
         "This video's format can't be sent from this device.",
+    this.uploadInterrupted =
+        'The connection was cut while sending the file. '
+        'Check your connection and try again.',
+    this.photoUnreadable = "This photo can't be read. Try another one.",
+    this.pickerAccessDenied =
+        "Allow access to the camera and photos in the device's settings.",
     this.downloadFailed = 'The file could not be downloaded.',
     this.cannotOpenFile = 'No app on this device opens this file.',
     this.openFile = 'Open',
@@ -464,6 +470,13 @@ class TinodeChatStrings {
     this.videoTooLongLimit = _videoTooLongLimitEs,
     this.unsupportedVideoFormat =
         'El formato de este video no se puede enviar desde este dispositivo.',
+    this.uploadInterrupted =
+        'La conexión se cortó al enviar el archivo. '
+        'Revisa tu conexión e inténtalo de nuevo.',
+    this.photoUnreadable = 'No se puede leer esta foto. Prueba con otra.',
+    this.pickerAccessDenied =
+        'Permite el acceso a la cámara y a las fotos en los ajustes del '
+        'dispositivo.',
     this.downloadFailed = 'No se pudo descargar el archivo.',
     this.cannotOpenFile =
         'Ninguna app de este dispositivo puede abrir este archivo.',
@@ -752,6 +765,14 @@ class TinodeChatStrings {
     this.videoTooLongLimit = _videoTooLongLimitFr,
     this.unsupportedVideoFormat =
         'Le format de cette vidéo ne peut pas être envoyé depuis cet appareil.',
+    this.uploadInterrupted =
+        "La connexion a été coupée pendant l'envoi du fichier. "
+        'Vérifiez votre connexion et réessayez.',
+    this.photoUnreadable =
+        'Impossible de lire cette photo. Essayez-en une autre.',
+    this.pickerAccessDenied =
+        "Autorisez l'accès à l'appareil photo et aux photos dans les réglages "
+        "de l'appareil.",
     this.downloadFailed = "Le fichier n'a pas pu être téléchargé.",
     this.cannotOpenFile =
         'Aucune app de cet appareil ne peut ouvrir ce fichier.',
@@ -1405,6 +1426,15 @@ class TinodeChatStrings {
   /// A video this device can't decode, e.g. a movie with Dolby sound on
   /// most Android phones.
   final String unsupportedVideoFormat;
+
+  /// The connection was cut while a file was going up.
+  final String uploadInterrupted;
+
+  /// A photo picked for the profile or a group can't be read.
+  final String photoUnreadable;
+
+  /// The app may not use the camera or the photos.
+  final String pickerAccessDenied;
 
   /// A received file could not be fetched.
   final String downloadFailed;

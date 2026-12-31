@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
+import 'package:tinode_flutter_chat/src/attachments/domain/picked_file.dart';
 import 'package:tinode_flutter_chat/src/profile/presentation/profile_screen.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 
@@ -78,5 +79,58 @@ void main() {
 
     expect(session.profile?.photo?.ref, startsWith('/v0/file/s/'));
     expect(session.profile?.name, 'Alice');
+  });
+
+  group('a photo that fails says why:', () {
+    Future<void> change(WidgetTester tester) async {
+      await openProfile(tester);
+      picker.next = pickedFile(
+        'me.png',
+        pngBytes,
+        mimeType: 'image/png',
+        isImage: true,
+      );
+      await tester.tap(find.byTooltip(strings.changePhoto));
+      await tester.pumpAndSettle();
+      expect(session.profile?.photo, isNull);
+    }
+
+    testWidgets('over the limit, with the limit', (tester) async {
+      session.serverInfo = const ServerInfo(
+        version: '0.25',
+        maxFileUploadSize: 4,
+      );
+      await change(tester);
+      expect(find.text(strings.fileTooLargeLimit('4 B')), findsOneWidget);
+    });
+
+    testWidgets('the connection cut halfway', (tester) async {
+      session.failUpload = const UploadInterruptedException(
+        'Broken pipe',
+        sent: 1,
+        total: 2,
+      );
+      await change(tester);
+      expect(find.text(strings.uploadInterrupted), findsOneWidget);
+      expect(find.text(strings.unreachable), findsNothing);
+    });
+
+    testWidgets('no server', (tester) async {
+      session.failUpload = const ServerUnreachableException('No route');
+      await change(tester);
+      expect(find.text(strings.unreachable), findsOneWidget);
+    });
+
+    testWidgets('no access to the photos', (tester) async {
+      picker.failWith = const PickerAccessDeniedException('denied');
+      await change(tester);
+      expect(find.text(strings.pickerAccessDenied), findsOneWidget);
+    });
+
+    testWidgets('a photo that cannot be read', (tester) async {
+      picker.failWith = const PhotoUnreadableException('damaged');
+      await change(tester);
+      expect(find.text(strings.photoUnreadable), findsOneWidget);
+    });
   });
 }

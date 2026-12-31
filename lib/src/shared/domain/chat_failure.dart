@@ -1,5 +1,6 @@
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/compressed_media.dart';
+import 'package:tinode_flutter_chat/src/attachments/domain/picked_file.dart';
 
 /// An open session ended without the user closing it.
 final class ConnectionLostException implements Exception {
@@ -75,7 +76,16 @@ enum ChatFailure {
   gone,
 
   /// A video this device can't decode, so it can't be compressed.
-  unsupportedFormat;
+  unsupportedFormat,
+
+  /// The connection was cut while a file was going up.
+  uploadInterrupted,
+
+  /// A picked photo that can't be read.
+  photoUnreadable,
+
+  /// The app may not use the camera or the photos.
+  pickerAccessDenied;
 
   static ChatFailure of(Object error) => switch (error) {
     ServerUnreachableException() => unreachable,
@@ -85,6 +95,9 @@ enum ChatFailure {
     VideoTooLongException() ||
     ServerException(code: 413) => tooLarge,
     UnsupportedVideoFormatException() => unsupportedFormat,
+    UploadInterruptedException() => uploadInterrupted,
+    PhotoUnreadableException() => photoUnreadable,
+    PickerAccessDeniedException() => pickerAccessDenied,
     ServerException(code: 401) => badCredentials,
     CredentialsRequiredException() => credentialsRequired,
     ServerException() => rejected,

@@ -36,6 +36,13 @@ void main() {
       retryDecisionFor(ServerUnreachableException(Exception('offline'))),
       RetryDecision.retryLater,
     );
+    // So is one cut halfway.
+    expect(
+      retryDecisionFor(
+        const UploadInterruptedException('Broken pipe', sent: 1, total: 2),
+      ),
+      RetryDecision.retryLater,
+    );
     // An upload before the login: wait for the connection.
     expect(
       retryDecisionFor(StateError('Log in first.')),

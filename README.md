@@ -440,7 +440,7 @@ TinodeChat(
 Message search finds only what the cache keeps, so `messagesPerChat` is also how far back it
 reaches. Files waiting to be sent never count and are never pruned.
 
-Photos shrink before they are sent, and a video must fit a size limit, compressed first only if
+Photos shrink before they are sent, also those of profiles and groups, and a video must fit a size limit, compressed first only if
 it is over:
 
 ```dart
