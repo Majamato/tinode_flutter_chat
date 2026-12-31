@@ -424,3 +424,94 @@ final class OutgoingMessageFamily extends $Family
   @override
   String toString() => r'outgoingMessageProvider';
 }
+
+/// The newest edit of message [seq] that waits in the outbox.
+
+@ProviderFor(messageEdit)
+final messageEditProvider = MessageEditFamily._();
+
+/// The newest edit of message [seq] that waits in the outbox.
+
+final class MessageEditProvider
+    extends
+        $FunctionalProvider<
+          OutgoingMessage?,
+          OutgoingMessage?,
+          OutgoingMessage?
+        >
+    with $Provider<OutgoingMessage?> {
+  /// The newest edit of message [seq] that waits in the outbox.
+  MessageEditProvider._({
+    required MessageEditFamily super.from,
+    required (String, int) super.argument,
+  }) : super(
+         retry: null,
+         name: r'messageEditProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$messageEditHash();
+
+  @override
+  String toString() {
+    return r'messageEditProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<OutgoingMessage?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  OutgoingMessage? create(Ref ref) {
+    final argument = this.argument as (String, int);
+    return messageEdit(ref, argument.$1, argument.$2);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OutgoingMessage? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OutgoingMessage?>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is MessageEditProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$messageEditHash() => r'f47966161432dc1df9e2927c989027fde615cd96';
+
+/// The newest edit of message [seq] that waits in the outbox.
+
+final class MessageEditFamily extends $Family
+    with $FunctionalFamilyOverride<OutgoingMessage?, (String, int)> {
+  MessageEditFamily._()
+    : super(
+        retry: null,
+        name: r'messageEditProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The newest edit of message [seq] that waits in the outbox.
+
+  MessageEditProvider call(String topic, int seq) =>
+      MessageEditProvider._(argument: (topic, seq), from: this);
+
+  @override
+  String toString() => r'messageEditProvider';
+}

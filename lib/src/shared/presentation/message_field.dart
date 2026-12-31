@@ -11,6 +11,7 @@ class MessageField extends StatelessWidget {
     required this.hintText,
     required this.onSubmitted,
     this.onChanged,
+    this.focusNode,
     super.key,
   });
 
@@ -19,12 +20,16 @@ class MessageField extends StatelessWidget {
   final ValueChanged<String> onSubmitted;
   final ValueChanged<String>? onChanged;
 
+  /// To focus it from outside.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     return GlassSurface(
       radius: TinodeChatTheme.of(context).composerRadius,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         decoration: InputDecoration(
           hintText: hintText,
           isDense: true,

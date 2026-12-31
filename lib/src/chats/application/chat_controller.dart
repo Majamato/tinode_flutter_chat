@@ -577,3 +577,8 @@ OutgoingMessage? outgoingMessage(Ref ref, String topic, String clientId) =>
         topic,
       ).select((chat) => chat.outgoingById[clientId]),
     );
+
+/// The newest edit of message [seq] that waits in the outbox.
+@riverpod
+OutgoingMessage? messageEdit(Ref ref, String topic, int seq) =>
+    ref.watch(chatControllerProvider(topic).select((chat) => chat.editOf(seq)));

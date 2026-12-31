@@ -48,6 +48,7 @@ final class TinodeBubble with ValueObject {
     this.seq,
     this.senderId,
     this.status,
+    this.edited = false,
   });
 
   /// The chat the message is in.
@@ -80,6 +81,10 @@ final class TinodeBubble with ValueObject {
   /// How far it got, for the user's own messages; null for others'.
   final TinodeBubbleStatus? status;
 
+  /// Its sender changed it after sending it. While the user's own edit waits
+  /// in the outbox, [text] and [status] are the edit's.
+  final bool edited;
+
   @override
   List<Object?> get props => [
     topic,
@@ -92,5 +97,6 @@ final class TinodeBubble with ValueObject {
     startsRun,
     endsRun,
     status,
+    edited,
   ];
 }

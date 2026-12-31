@@ -113,6 +113,7 @@ Sizes are `ChatIconSize`, never a number:
   own, so the chat follows the pick. Dark mode fills own bubbles with `night` under white
   text.
   Others: `peerBubbleColor`, `onPeerBubbleColor`, `peerMetaColor`.
+- An edited message says "Edited" before its time, in the same style.
 - The brand's strong color for actions is `actionColor` / `onActionColor` (the send button,
   the recording panel's send, others' voice players), so it stays strong while own bubbles are
   light; `ownAccentColor` is the brand drawn on an own bubble (its voice player).
@@ -367,6 +368,9 @@ while busy.
   every language. Frames not yet taken are white at 12 %.
 - On every screen, a touch outside the field closes the keyboard, and a touch that starts a
   scroll counts. The composer's buttons count as its field, so sending leaves the keyboard open.
+- While a message is edited, a bar on its own glass (`composerRadius`) floats 8 px above the
+  field: the pencil, "Edit message" in `bodyMedium` w600 over the text before on one line
+  (`bodySmall`), and an X. The attach button and the mic go; the send button saves.
 - While the field is blank the send button rests on the microphone (in `onSurfaceVariant`),
   or, without `TinodeChatFeatures.voiceMessages`, on a greyed arrow. With text its glass fills
   with `actionColor` and the arrow turns in from a quarter turn as the mic turns out (300 ms on

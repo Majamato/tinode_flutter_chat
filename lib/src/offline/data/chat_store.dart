@@ -517,6 +517,31 @@ final class ChatStore {
     return [for (final row in rows) _message(row)];
   }
 
+  /// The stored edits of [topic]'s messages in [ranges], whether those are
+  /// stored or not, oldest first.
+  /// Updates of calls are no edits.
+  Future<List<DataMessage>> editsOf(String topic, List<SeqRange> ranges) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT json FROM messages WHERE topic = ? '
+          r"AND json_extract(json, '$.head.replace') IS NOT NULL "
+          r"AND json_extract(json, '$.head.webrtc') IS NULL",
+          variables: [Variable.withString(topic)],
+          readsFrom: {_db.messages},
+        )
+        .get();
+    return [
+      for (final row in rows)
+        if (DataMessage.fromJson(jsonDecode(row.read<String>('json')) as Json)
+            case final edit
+            when switch (edit.head?.replacesSeq) {
+              final target? => ranges.any((r) => r.contains(target)),
+              null => false,
+            })
+          edit,
+    ]..sort((a, b) => a.seq.compareTo(b.seq));
+  }
+
   /// Deletes the stored messages in [ranges]. They stay covered: the
   /// server has nothing there either.
   Future<void> deleteMessages(String topic, List<SeqRange> ranges) =>
@@ -643,15 +668,16 @@ final class ChatStore {
 
   // Outbox.
 
-  /// Queues [content] for [topic] under [clientId].
-  /// Queues [content]; with [attachment], the image or file to upload
-  /// first, whose message [content] stands for until then.
+  /// Queues [content] for [topic] under [clientId]; with [attachment], the
+  /// image or file to upload first, whose message [content] stands for until
+  /// then; with [replaces], as an edit of that message.
   Future<OutboxEntry> enqueuePublish(
     String topic,
     String clientId,
     MessageContent content,
     DateTime createdAt, {
     OutgoingAttachment? attachment,
+    int? replaces,
   }) => _durably(() async {
     final id = await _db
         .into(_db.outbox)
@@ -663,6 +689,7 @@ final class ChatStore {
             payload: jsonEncode({
               'content': content.toJson(),
               'attachment': ?attachment?.toJson(),
+              'replaces': ?replaces,
             }),
             createdAt: createdAt,
           ),
@@ -694,11 +721,13 @@ final class ChatStore {
         }),
       );
 
+  /// Queues a deletion; [oldest] is when its oldest message was sent.
   Future<OutboxEntry> enqueueDelete(
     String topic,
     List<SeqRange> ranges, {
     required bool hard,
     required DateTime createdAt,
+    DateTime? oldest,
   }) => _durably(() async {
     final id = await _db
         .into(_db.outbox)
@@ -709,6 +738,7 @@ final class ChatStore {
             payload: jsonEncode({
               'ranges': [for (final r in ranges) r.toJson()],
               'hard': hard,
+              'oldest': ?oldest?.toIso8601String(),
             }),
             createdAt: createdAt,
           ),
@@ -986,6 +1016,9 @@ final class OutboxEntry {
     _ => null,
   };
 
+  /// The seq of the message a publish edits, if any.
+  int? get replaces => payload['replaces'] as int?;
+
   /// What a delete deletes.
   List<SeqRange> get ranges => [
     for (final range in payload['ranges']! as List<Object?>)
@@ -993,6 +1026,12 @@ final class OutboxEntry {
   ];
 
   bool get hard => payload['hard'] == true;
+
+  /// When the oldest message a delete deletes was sent, if known.
+  DateTime? get oldest => switch (payload['oldest']) {
+    final String time => DateTime.parse(time),
+    _ => null,
+  };
 
   /// What a read marker marks.
   int? get seq => payload['seq'] as int?;
@@ -1008,5 +1047,6 @@ final class OutboxEntry {
         : (sending ? OutgoingStatus.sending : OutgoingStatus.queued),
     failure: failure,
     attachment: attachment,
+    replaces: replaces,
   );
 }

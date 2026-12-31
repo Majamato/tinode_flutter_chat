@@ -66,6 +66,7 @@ class TinodeChatIcons {
     this.failed = PhosphorIconsRegular.warningCircle,
     this.problem = PhosphorIconsBold.exclamationMark,
     this.readBy = PhosphorIconsRegular.checks,
+    this.edit = PhosphorIconsRegular.pencilSimple,
     this.retry = PhosphorIconsRegular.arrowClockwise,
     this.delete = PhosphorIconsRegular.trashSimple,
     this.deleteForever = PhosphorIconsRegular.trash,
@@ -223,6 +224,9 @@ class TinodeChatIcons {
   /// Shows who read a message.
   final IconData readBy;
 
+  /// Edits a message, and stands beside it above the composer meanwhile.
+  final IconData edit;
+
   /// Tries again.
   final IconData retry;
 
@@ -340,6 +344,7 @@ class TinodeChatIcons {
     failed,
     problem,
     readBy,
+    edit,
     retry,
     delete,
     deleteForever,

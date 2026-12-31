@@ -54,7 +54,7 @@ void main() {
     expect((found.from, found.time), (bob, at(1)));
   });
 
-  test('reads Drafty text and leaves out updates of other messages', () async {
+  test('reads Drafty text', () async {
     await store.putMessages(bob, [
       DataMessage(
         topic: bob,
@@ -63,17 +63,98 @@ void main() {
         time: at(1),
         content: const DraftyContent(Drafty(text: 'holiday photos')),
       ),
-      DataMessage(
-        topic: bob,
-        seq: 2,
-        from: bob,
-        time: at(2),
-        head: const MessageHead(replaces: ':1'),
-        content: const PlainText('holiday plans'),
-      ),
     ]);
 
     expect(await search('holiday'), [1]);
+  });
+
+  group('an edited message', () {
+    DataMessage edit(
+      int seq,
+      String text, {
+      int of = 1,
+      String from = bob,
+      CallState? call,
+    }) => DataMessage(
+      topic: bob,
+      seq: seq,
+      from: from,
+      time: at(seq),
+      head: MessageHead(replaces: ':$of', callState: call),
+      content: PlainText(text),
+    );
+
+    test('is found by its new text only, as one message', () async {
+      await store.putLive(message(bob, 1, text: 'holiday photos'));
+      await store.putLive(edit(2, 'holiday plans'));
+
+      expect(await search('plans'), [1]);
+      expect(await search('photos'), isEmpty);
+      expect(await search('holiday'), [1]);
+    });
+
+    test('is found the same when its edits came first', () async {
+      await store.putMessages(bob, [edit(3, 'third'), edit(2, 'second')]);
+      expect(await search('third'), isEmpty);
+      await store.putMessages(bob, [message(bob, 1, text: 'first')]);
+
+      expect(await search('third'), [1]);
+      expect(await search('second'), isEmpty);
+      expect(await search('first'), isEmpty);
+    });
+
+    test('keeps its newest text when it or an edit is stored again', () async {
+      final original = message(bob, 1, text: 'first');
+      await store.putMessages(bob, [original, edit(2, 'second')]);
+      await store.putMessages(bob, [edit(3, 'third')]);
+      await store.putMessages(bob, [original, edit(2, 'second')]);
+
+      expect(await search('third'), [1]);
+      expect(await search('first'), isEmpty);
+      expect(await search('second'), isEmpty);
+    });
+
+    test('has its text before once an edit is deleted', () async {
+      await store.putMessages(bob, [
+        message(bob, 1, text: 'first'),
+        edit(2, 'second'),
+      ]);
+      await store.deleteMessages(bob, [const SeqRange.single(2)]);
+
+      expect(await search('second'), isEmpty);
+      expect(await search('first'), [1]);
+    });
+
+    test('is not found once deleted, with its edits left', () async {
+      await store.putMessages(bob, [
+        message(bob, 1, text: 'first'),
+        edit(2, 'second'),
+      ]);
+      await store.deleteMessages(bob, [const SeqRange.single(1)]);
+
+      expect(await search('first'), isEmpty);
+      expect(await search('second'), isEmpty);
+    });
+
+    test('ignores edits by someone else and states of a call', () async {
+      await store.putMessages(bob, [
+        message(bob, 1, text: 'first'),
+        edit(2, 'forged', from: alice),
+        edit(3, 'called', call: CallState.finished),
+      ]);
+
+      expect(await search('first'), [1]);
+      expect(await search('forged'), isEmpty);
+      expect(await search('called'), isEmpty);
+    });
+
+    test('stays in its own chat', () async {
+      await store.putMessages(friends, [message(friends, 1, text: 'first')]);
+      await store.putMessages(bob, [edit(2, 'second')]);
+
+      expect(await search('first', topic: friends), [1]);
+      expect(await search('second', topic: friends), isEmpty);
+    });
   });
 
   test('newest first, in one chat only, page after page', () async {

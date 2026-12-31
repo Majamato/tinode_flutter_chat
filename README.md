@@ -80,6 +80,7 @@ A drop-in Flutter chat UI for the [Tinode](https://github.com/tinode/chat) chat 
   `firebase_messaging`) and it is registered for whoever logs in, and removed on log out. Read
   the pushes with `TinodePush.tryParse`, and open the tapped chat with
   `TinodeChatController.openChat`.
+- Editing sent text messages, also offline: a long press, then Edit.
 - Message search within a chat, from the search button in its app bar, over the messages kept
   on the device and ignoring accents. A result goes back to the chat scrolled to the message,
   highlighted for a moment. Tinode has no server-side message search, so it works offline too.
@@ -398,7 +399,8 @@ Each user's chats are kept on the device, so they open without waiting for the s
 - back online, only what changed is fetched: new messages, deletions, updated chats;
 - messages sent offline wait in an outbox with a clock, and go out once the link is back,
   never twice. One the server refuses shows an error mark; a long press retries or discards it;
-- a long press on a message deletes it for the user, or for everyone where they may.
+- a long press on a message deletes it for the user, or for everyone where they may and the server's
+  `msg_delete_age` allows it.
 
 Pass the token of the user who last logged in as `TinodeCredentials.token`, and the app opens
 their chats even with no network, logging in once the server answers. Logging out, from the chat

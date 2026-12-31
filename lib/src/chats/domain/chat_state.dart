@@ -24,7 +24,9 @@ const runGap = Duration(minutes: 5);
 /// yet, it waits in [pending] until the target arrives with an older page.
 ///
 /// Messages still in the outbox have no seq yet: they are [outgoingIds],
-/// shown after the numbered ones until the server numbers them.
+/// shown after the numbered ones until the server numbers them. Edits in the
+/// outbox are none of these: the message each one edits shows it, see
+/// [editOf].
 @immutable
 final class ChatState {
   const ChatState.loading()
@@ -81,10 +83,16 @@ final class ChatState {
   /// The client IDs of the messages in the outbox, oldest first. The same
   /// instance until one is added or removed.
   final List<String> outgoingIds;
+
+  /// Everything of this chat in the outbox, edits included, oldest first.
   final Map<String, OutgoingMessage> outgoingById;
 
   /// The message the user asked to see, if any.
   final MessageReveal? reveal;
+
+  /// The newest edit of message [seq] still in the outbox, if any.
+  OutgoingMessage? editOf(int seq) =>
+      outgoingById.values.lastWhereOrNull((m) => m.replaces == seq);
 
   ChatState withMessages(Iterable<ChatMessage> messages) {
     Map<int, ChatMessage>? bySeq;
@@ -153,7 +161,7 @@ final class ChatState {
       return this;
     }
     return _copy(
-      outgoingIds: outgoingById.containsKey(id)
+      outgoingIds: message.replaces != null || outgoingById.containsKey(id)
           ? outgoingIds
           : List.unmodifiable([...outgoingIds, id]),
       outgoingById: Map.unmodifiable({...outgoingById, id: message}),
@@ -187,8 +195,8 @@ final class ChatState {
   /// a gap too wide to fill at once, older pages load from there.
   ChatState restartedWith(Iterable<ChatMessage> messages) {
     var restarted = const ChatState.loading();
-    for (final id in outgoingIds) {
-      restarted = restarted.withOutgoing(outgoingById[id]!);
+    for (final message in outgoingById.values) {
+      restarted = restarted.withOutgoing(message);
     }
     return restarted
         .withMessages(messages)
@@ -219,9 +227,9 @@ final class ChatState {
       return this;
     }
     return _copy(
-      outgoingIds: List.unmodifiable(
-        outgoingIds.where((id) => !ids.contains(id)),
-      ),
+      outgoingIds: outgoingIds.any(ids.contains)
+          ? List.unmodifiable(outgoingIds.where((id) => !ids.contains(id)))
+          : outgoingIds,
       outgoingById: Map.unmodifiable({
         for (final MapEntry(:key, :value) in outgoingById.entries)
           if (!ids.contains(key)) key: value,

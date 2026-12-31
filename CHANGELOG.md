@@ -1,5 +1,18 @@
 ## Unreleased
 
+- **New: editing a sent message.** A long press on one of the user's own text messages offers "Edit", which opens its
+  text in the composer. The new text shows for everyone, with "Edited" before the time, and works offline as sending
+  does. There is no time limit. Photos' captions, and formatted text from other Tinode apps, can't be edited. An edit
+  sends no notification. Hosts with a `bubbleBuilder` get `TinodeBubble.edited`. New texts and icon:
+  `TinodeChatStrings.edit`, `editMessage`, `edited` and `discardEdit`, `TinodeChatIcons.edit`.
+- Message search finds an edited message by its new text only, also one edited in another Tinode app. The chat cache's
+  database goes to version 5.
+- Deleting an edited message deletes its edits on the server too.
+- **Fix:** "Delete for everyone" was offered on messages of any age, but past its `msg_delete_age` the server keeps the
+  message and still says it's done, for a group's owner too: it vanished from the open apps and came back on the next
+  device. It is offered now until 30 seconds before that limit, which the server tells, and not before the app has
+  first connected. One that waited offline for too long isn't sent, and its message comes back. Servers without a
+  limit are as before.
 - **New:** the app says when the other person of a 1:1 chat deleted their account. The chat stays, read only, with their
   name and its messages, and "This account was deleted." in place of the text field and in the chat list. Before, it
   vanished with its messages, or looked normal and failed to send.

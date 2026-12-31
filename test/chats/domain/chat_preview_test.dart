@@ -166,4 +166,21 @@ void main() {
       isNull,
     );
   });
+
+  test('an edited message shows its new text', () {
+    final edited = preview(
+      message(bob, 5, text: 'lunch at one'),
+      updates: [
+        DataMessage(
+          topic: bob,
+          seq: 6,
+          from: bob,
+          time: at(6),
+          head: const MessageHead(replaces: ':5'),
+          content: const PlainText('lunch at two'),
+        ),
+      ],
+    )!;
+    expect((edited.seq, edited.text), (5, 'lunch at two'));
+  });
 }

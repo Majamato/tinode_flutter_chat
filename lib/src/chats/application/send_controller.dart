@@ -8,6 +8,7 @@ import 'package:tinode_flutter_chat/src/attachments/domain/camera_capture.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/outgoing_attachment.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/picked_file.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/video_trim.dart';
+import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
@@ -25,7 +26,18 @@ class SendController extends _$SendController {
 
   /// Queues [text] as plain text. Returns whether it was queued, so the
   /// composer clears its field only then. Blank text is not sent.
-  Future<bool> send(String text) async {
+  Future<bool> send(String text) =>
+      _queue(text, (session, content) => session.send(topic, content));
+
+  /// Queues [text] as the new text of the user's message [seq]. Returns
+  /// whether it was queued. Blank text is not sent.
+  Future<bool> edit(int seq, String text) =>
+      _queue(text, (session, content) => session.edit(topic, seq, content));
+
+  Future<bool> _queue(
+    String text,
+    Future<void> Function(ChatSession session, PlainText content) queue,
+  ) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.isLoading) {
       return false;
@@ -37,7 +49,7 @@ class SendController extends _$SendController {
       if (session == null) {
         throw const ConnectionLostException();
       }
-      await session.send(topic, PlainText(trimmed));
+      await queue(session, PlainText(trimmed));
       if (ref.mounted) {
         state = const AsyncData(null);
       }

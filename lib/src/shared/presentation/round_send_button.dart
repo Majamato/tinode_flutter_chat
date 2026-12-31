@@ -15,6 +15,7 @@ class RoundSendButton extends StatelessWidget {
     required this.onSend,
     this.onRecord,
     this.busy = false,
+    this.tooltip,
     super.key,
   });
 
@@ -29,14 +30,18 @@ class RoundSendButton extends StatelessWidget {
   /// Something is on its way: the button spins and can't be pressed.
   final bool busy;
 
+  /// What sending means here; `TinodeChatStrings.send` when null.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
     final strings = TinodeChatStrings.of(context);
+    final sends = this.tooltip ?? strings.send;
     final (face, onPressed, tooltip) = switch ((onSend, onRecord)) {
-      _ when busy => (null, null, strings.send),
-      (final send?, _) => (_FaceKind.send, send, strings.send),
+      _ when busy => (null, null, sends),
+      (final send?, _) => (_FaceKind.send, send, sends),
       (_, final record?) => (_FaceKind.mic, record, strings.recordVoiceMessage),
-      _ => (_FaceKind.resting, null, strings.send),
+      _ => (_FaceKind.resting, null, sends),
     };
     return GlassSurface(
       child: IconButton(

@@ -3,13 +3,16 @@ import 'package:tinode_flutter_chat/src/chats/domain/message_receipt.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/message_status_icon.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outgoing_message.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/chat_time_format.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 
-/// The time of a message and, on the user's own, its status.
+/// The time of a message, after "Edited" if it was, and, on the user's own,
+/// its status.
 class BubbleFooter extends StatelessWidget {
   const BubbleFooter({
     required this.time,
     required this.color,
     this.own = false,
+    this.edited = false,
     this.status,
     this.receipt,
     this.readColor,
@@ -22,6 +25,9 @@ class BubbleFooter extends StatelessWidget {
   /// colour, or white over a photo.
   final Color color;
 
+  /// Says that the message was edited.
+  final bool edited;
+
   /// Shows the status: [status] while in the outbox, else [receipt].
   final bool own;
   final OutgoingStatus? status;
@@ -32,11 +38,12 @@ class BubbleFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sent = MaterialLocalizations.of(context).messageTime(time);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          MaterialLocalizations.of(context).messageTime(time),
+          edited ? '${TinodeChatStrings.of(context).edited} $sent' : sent,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
         ),
         if (own) ...[

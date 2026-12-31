@@ -259,6 +259,14 @@ or **not sent** (an error mark) when the server refused it or it kept failing. T
 or discard it. Once the server takes it, it becomes an ordinary message with a seq.
 *In code:* `OutgoingMessage`, `OutgoingStatus`, `OutgoingBubble`.
 
+**Edit**
+A new text for a message, sent by its sender as a message that replaces it (`head.replace`). It has
+a seq but no bubble: the message shows the newest edit's text, with "Edited" before its time. While
+it is in the outbox the message shows it already, with a clock or an error mark.
+*In code:* `ChatSession.edit`, `ChatMessage.isEdited`, `ChatState.editOf`, `EditingController`,
+`EditingBar`.
+*Avoid:* "update" for this: it also covers the later states of a call.
+
 **Client ID**
 A random ID each outgoing message carries in its head (`x-tinode-flutter-chat-cid`). Tinode has no
 idempotency key: after a drop the outbox looks for this ID on the server before sending again, so a
@@ -267,8 +275,10 @@ message never arrives twice.
 
 **Delete for me / for everyone**
 A soft delete hides messages for the user on all their devices; a hard one deletes them for all
-members and needs the `D` permission. Both show at once and go to the server through the outbox.
-*In code:* `ChatController.delete`, `ChatSummary.canDeleteForEveryone`.
+members, needs the `D` permission, and works only until the message reaches the server's
+`msg_delete_age`. Both show at once and go to the server through the outbox.
+*In code:* `ChatController.delete`, `canDeleteForEveryoneProvider`, `DeleteForEveryoneLimit`,
+`ChatSummary.canDeleteForEveryone` (the permission alone).
 
 **Prune**
 Shrinking the cache once each time a user's chats open: each chat keeps its newest messages

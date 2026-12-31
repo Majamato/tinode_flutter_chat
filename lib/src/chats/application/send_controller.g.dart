@@ -73,7 +73,7 @@ final class SendControllerProvider
   }
 }
 
-String _$sendControllerHash() => r'fdb71a3f9420cdabf5640bdb363fa080d9db2211';
+String _$sendControllerHash() => r'7f514eb73b73b842c9b32248fec948e7d3407656';
 
 /// Sending in one chat: loading while a message goes into the outbox, an
 /// error when that failed. Only the send button watches it.

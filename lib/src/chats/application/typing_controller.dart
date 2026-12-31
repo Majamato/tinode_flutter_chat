@@ -49,7 +49,10 @@ class TypingController extends _$TypingController {
           .listen((i) => _typing(i.from!)),
       session.messages
           .where((m) => m.topic == topic)
-          .listen((m) => _stopped(m.from, withMessage: true)),
+          .listen(
+            // An update of another message adds no bubble.
+            (m) => _stopped(m.from, withMessage: m.head?.replacesSeq == null),
+          ),
     ];
     ref.onDispose(() {
       for (final subscription in subscriptions) {

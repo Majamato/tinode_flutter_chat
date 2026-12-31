@@ -53,7 +53,7 @@ lib/
     offline/                      the cache, the call log, catching up, the outbox and pruning
       domain/                     SeqRanges, OutgoingMessage, outbox events, merge and retry rules,
                                   CallPage and CallKey, TinodeCacheLimits (public)
-      data/                       ChatDatabase (drift, v4; message search in chat_search.drift),
+      data/                       ChatDatabase (drift, v5; message search in chat_search.drift),
                                   ChatStore, CallLogDatabase (drift, v2), CallLog,
                                   ChatStoreOpener, ChatSession, CachedTinodeSession
       application/                chatStoreOpener, tinodeCacheLimits
@@ -404,7 +404,13 @@ cache. `CachedTinodeSession` decorates the server session:
   looked up on the server before it is sent again. Errors: a closed link waits for the next
   connect; a timeout looks first; 5xx/408/409/429 back off (up to a minute, failed after 5 tries);
   other 4xx fail the message, which the user can retry or discard. A refused deletion brings its
-  messages back.
+  messages back, and so does one for everyone that waited past the server's limit (see Deleting):
+  it isn't sent.
+- **Edits.** `ChatSession.edit` queues a message whose head says `replace: ":<seq>"`, always the
+  seq of the message itself, also for a second edit. A newer edit takes the place of one that
+  waits. To the server an edit is a message of its own, so `delete` deletes a message's edits
+  with it, and drops those that wait; one on its way then is looked for again as the deletion
+  goes out. Only edits by the message's sender count: the server doesn't check.
 
 - **Files.** Each user has a `FileStore` beside the chat cache, opened and deleted with it by the
   session controller: a cache folder (under the OS's cache directory, which it may clear) for
@@ -467,8 +473,10 @@ cache. `CachedTinodeSession` decorates the server session:
 - **Message search.** `message_search`, an FTS5 table (`unicode61 remove_diacritics 2`), holds
   each message's text under its rowid in `messages`. Triggers on `messages` keep it in step, so
   every path that writes, replaces or deletes messages (pruning included) needs no code for it.
-  The text is plain text or Drafty's `txt`, read from the JSON in SQL; messages that update
-  others (`head.replace`) stay out. `ChatStore.searchMessages(topic, match)` searches one chat,
+  The text is plain text or Drafty's `txt`, read from the JSON in SQL by the view `message_texts`:
+  that of the message's newest edit, or its own. Messages that update others (`head.replace`)
+  stay out, and storing or deleting one indexes its message again; the index `messages_replace`
+  finds them, also for the chat list's previews. `ChatStore.searchMessages(topic, match)` searches one chat,
   newest first, pages by seq (`before`), and returns a `snippet()` with the matches marked.
 
 **Chat list** (`ChatListController`, keepAlive, sync `Notifier<ChatListState>`):
@@ -825,6 +833,14 @@ apps do on a push:
 chat shows it with a clock until the server numbers it, or with an error mark if it refuses it.
 Only a local failure (no session) keeps the text and shows a notice.
 
+**Editing** (`EditingController(topic)`): a long press on the user's own plain text
+(`ChatMessage.isEditable`; formatted text from another Tinode app would lose its format) offers
+Edit, except while recording or where the user can't write. The controller holds the message, the
+composer its text, under the `EditingBar`; saving goes through `SendController.edit`. It ends once
+saved or cancelled, or when the message is deleted, and what the user was writing comes back. An
+edit in the outbox is no outgoing bubble: `ChatState.editOf` gives it to the message's own bubble,
+which shows the new text with the edit's status.
+
 **Sending and receiving files.** The composer's attach button opens `AttachSheet` with
 `showChatSheet`: Photos (iOS and macOS) or Gallery (elsewhere) for a photo or a video, Camera
 where `cameraAvailable`, File; the profile photo reuses it for photos only, without File.
@@ -868,8 +884,15 @@ downloads with progress and hands the file to the `FileOpener`. `ProfileAvatar` 
 given by ref through `RefPhotoAvatar`, which watches `attachmentFile` too.
 
 **Deleting** (`ChatController.delete`): a long press on a message offers "Delete for me", and
-"Delete for everyone" where the user has `D`. A long press on an outgoing message offers Retry
-(once failed) and Discard.
+"Delete for everyone" where the user has `D` and the message is young enough
+(`canDeleteForEveryoneProvider`). The server's `hi` tells the limit as `msgDelAge` (its config's
+`msg_delete_age`; 0 is none). Past it the server answers a hard delete with 200, tells the others
+that the messages are gone, and keeps them, so the app has to check the age itself
+(`DeleteForEveryoneLimit`), by the phone's clock and with 30 seconds to spare. The limit holds for a
+group's owner too, though the comment in Tinode's config says otherwise (0.25.3 tried, 0.25.5
+read). An edited message counts from when it was first sent: with only its young edits deleted, the
+old text would come back. A long press on an outgoing message offers Retry
+(once failed) and Discard, and so does one on a message whose edit waits.
 
 **Chat info** (`ChatInfoScreen`, a tap on the chat's title): under the name, whether a direct
 chat's peer is online or when they were last seen (`ChatPresenceLine`, also in the chat's header,

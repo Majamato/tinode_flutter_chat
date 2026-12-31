@@ -16,11 +16,11 @@ void main() {
 
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  for (final from in [1, 2, 3]) {
+  for (final from in [1, 2, 3, 4]) {
     test('v$from upgrades to the current schema', () async {
       final db = ChatDatabase(await verifier.startAt(from));
       addTearDown(db.close);
-      await verifier.migrateAndValidate(db, 4);
+      await verifier.migrateAndValidate(db, 5);
     });
   }
 
@@ -95,9 +95,54 @@ void main() {
     addTearDown(store.close);
     final found = await store.searchMessages(
       bob,
-      messageMatch('cafe')!,
+      messageMatch('cafe update')!,
       limit: 5,
     );
     expect([for (final f in found) f.seq], [2]);
+  });
+
+  test('a v4 cache keeps its data and searches edits by their text', () async {
+    final schema = await verifier.schemaAt(4);
+    for (final (seq, json) in [
+      (1, '{"topic":"$bob","seq":1,"from":"$bob","content":"lunch at one"}'),
+      (2, '{"topic":"$bob","seq":2,"from":"$bob","content":"see you"}'),
+      (
+        3,
+        '{"topic":"$bob","seq":3,"from":"$bob","head":{"replace":":1"},'
+            '"content":"lunch at two"}',
+      ),
+    ]) {
+      schema.rawDatabase.execute(
+        'INSERT INTO messages (topic, seq, json) VALUES (?, ?, ?)',
+        [
+          bob,
+          seq,
+          json.replaceFirst('"seq"', '"ts":"2026-10-04T09:03:00.000Z","seq"'),
+        ],
+      );
+    }
+    schema.rawDatabase.execute(
+      'INSERT INTO chats (topic, json) VALUES (?, ?)',
+      [bob, '{"topic":"$bob","seq":3}'],
+    );
+
+    final store = ChatStore(ChatDatabase(schema.newConnection()));
+    addTearDown(store.close);
+    Future<List<int>> search(String text) async => [
+      for (final found in await store.searchMessages(
+        bob,
+        messageMatch(text)!,
+        limit: 5,
+      ))
+        found.seq,
+    ];
+    expect((await store.chat(bob))?.lastSeq, 3);
+    expect(
+      await store.messagesIn(bob, from: 1, before: 9, limit: 9),
+      hasLength(3),
+    );
+    expect(await search('two'), [1]);
+    expect(await search('one'), isEmpty);
+    expect(await search('see'), [2]);
   });
 }

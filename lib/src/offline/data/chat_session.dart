@@ -122,6 +122,12 @@ abstract interface class ChatSession implements TinodeSession {
   /// Queues [content] and sends it as soon as the link allows.
   Future<OutgoingMessage> send(String topic, MessageContent content);
 
+  /// Queues [content] as the new content of message [seq], the user's own,
+  /// and sends it as soon as the link allows. It takes the place of an
+  /// earlier edit of that message still waiting. [seq] is the message's own,
+  /// also when it was edited before.
+  Future<OutgoingMessage> edit(String topic, int seq, MessageContent content);
+
   /// Queues an image, file or voice message (`PickedFile.voice`) with an
   /// optional [caption]. The file is
   /// copied in first, so it survives the picker's temporary copy; the
@@ -181,7 +187,8 @@ abstract interface class ChatSession implements TinodeSession {
   Future<void> discard(String clientId);
 
   /// Deletes messages now in the cache, and on the server once the link
-  /// allows: for this user, or with [forEveryone] for all.
+  /// allows: for this user, or with [forEveryone] for all. Their edits go
+  /// with them: to the server those are messages of their own.
   Future<void> delete(
     String topic,
     List<SeqRange> ranges, {

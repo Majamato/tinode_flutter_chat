@@ -356,4 +356,129 @@ void main() {
       expect(withOutbox.outgoingStartsDay('a'), isTrue);
     });
   });
+
+  group('edits', () {
+    ChatMessage edit(int seq, int target, String text, {String from = bob}) =>
+        ChatMessage(
+          seq: seq,
+          time: at(seq),
+          content: PlainText(text),
+          isOwn: from == alice,
+          from: from,
+          replaces: target,
+        );
+
+    OutgoingMessage waiting(
+      String id,
+      int target,
+      String text, {
+      OutgoingStatus status = OutgoingStatus.queued,
+    }) => OutgoingMessage(
+      clientId: id,
+      topic: bob,
+      content: PlainText(text),
+      createdAt: at(9),
+      status: status,
+      replaces: target,
+    );
+
+    test('the newest one shows, whatever order they came in', () {
+      for (final messages in [
+        [msg(1), edit(2, 1, 'two'), edit(3, 1, 'three')],
+        [edit(3, 1, 'three'), edit(2, 1, 'two'), msg(1)],
+      ]) {
+        var state = empty;
+        for (final message in messages) {
+          state = state.withMessages([message]);
+        }
+        expect(state.seqs, [1]);
+        expect(state.bySeq[1]!.caption, 'three');
+        expect(state.bySeq[1]!.time, at(1));
+        expect(state.bySeq[1]!.isEdited, isTrue);
+      }
+    });
+
+    test("someone else's changes nothing", () {
+      final state = empty.withMessages([
+        msg(1, own: true),
+        edit(2, 1, 'forged'),
+      ]);
+
+      expect(state.bySeq[1]!.caption, 'hi');
+      expect(state.bySeq[1]!.isEdited, isFalse);
+    });
+
+    test('a call with a later state is not edited', () {
+      final state = empty.withMessages([
+        callMsg(1),
+        update(2, 1, CallState.finished),
+      ]);
+
+      expect(state.bySeq[1]!.isEdited, isFalse);
+    });
+
+    test('only own plain text is editable', () {
+      expect(msg(1, own: true).isEditable, isTrue);
+      expect(msg(1).isEditable, isFalse);
+      expect(callMsg(1).isEditable, isFalse);
+      expect(
+        ChatMessage(
+          seq: 1,
+          time: at(1),
+          content: const DraftyContent(Drafty(text: 'bold')),
+          isOwn: true,
+          from: alice,
+        ).isEditable,
+        isFalse,
+      );
+    });
+
+    test('one in the outbox is no bubble, and leaves the list alone', () {
+      final before = empty.withMessages([msg(1, own: true)]);
+      final state = before.withOutgoing(waiting('a', 1, 'new'));
+
+      expect(state.outgoingIds, same(before.outgoingIds));
+      expect(state.seqs, same(before.seqs));
+      expect(state.editOf(1)!.content.text, 'new');
+      expect(state.editOf(2), isNull);
+      expect(state.endsRun(1), isTrue);
+
+      final sent = state.withMessages([
+        ChatMessage(
+          seq: 2,
+          time: at(2),
+          content: const PlainText('new'),
+          isOwn: true,
+          from: alice,
+          replaces: 1,
+          clientId: 'a',
+        ),
+      ]);
+      expect(sent.editOf(1), isNull);
+      expect(sent.bySeq[1]!.caption, 'new');
+      expect(sent.outgoingIds, same(before.outgoingIds));
+    });
+
+    test('the reply to an older one leaves the newer one waiting', () {
+      final state = empty
+          .withMessages([msg(1, own: true)])
+          .withOutgoing(waiting('a', 1, 'two'))
+          .withOutgoing(waiting('b', 1, 'three'))
+          // An older one's status changes last.
+          .withOutgoing(waiting('a', 1, 'two', status: OutgoingStatus.sending));
+      expect(state.editOf(1)!.content.text, 'three');
+
+      expect(state.withoutOutgoing('a').editOf(1)!.content.text, 'three');
+    });
+
+    test('one in the outbox outlives a restart of the chat', () {
+      final state = empty
+          .withMessages([msg(1, own: true)])
+          .withOutgoing(waiting('a', 1, 'new'))
+          .restartedWith([msg(1, own: true), msg(2)]);
+
+      expect(state.editOf(1)!.content.text, 'new');
+      expect(state.outgoingIds, isEmpty);
+    });
+  });
 }

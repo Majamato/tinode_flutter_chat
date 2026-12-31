@@ -27,6 +27,7 @@ final class OutgoingMessage with ValueObject {
     this.status = OutgoingStatus.queued,
     this.failure,
     this.attachment,
+    this.replaces,
   });
 
   final String clientId;
@@ -42,6 +43,10 @@ final class OutgoingMessage with ValueObject {
   /// caption.
   final OutgoingAttachment? attachment;
 
+  /// The seq of the message this one edits. An edit is no bubble of its
+  /// own: the message it edits shows it.
+  final int? replaces;
+
   OutgoingMessage withStatus(OutgoingStatus status, {ChatFailure? failure}) =>
       OutgoingMessage(
         clientId: clientId,
@@ -51,6 +56,7 @@ final class OutgoingMessage with ValueObject {
         status: status,
         failure: status == OutgoingStatus.failed ? failure : null,
         attachment: attachment,
+        replaces: replaces,
       );
 
   @override
@@ -62,5 +68,6 @@ final class OutgoingMessage with ValueObject {
     status,
     failure,
     attachment,
+    replaces,
   ];
 }

@@ -119,6 +119,10 @@ class TinodeChatStrings {
     this.messageSent = 'Sent',
     this.messageNotSent = 'Not sent',
     this.discardMessage = 'Discard',
+    this.edit = 'Edit',
+    this.editMessage = 'Edit message',
+    this.edited = 'Edited',
+    this.discardEdit = 'Discard edit',
     this.deleteForMe = 'Delete for me',
     this.deleteForEveryone = 'Delete for everyone',
     this.newChat = 'New chat',
@@ -412,6 +416,10 @@ class TinodeChatStrings {
     this.messageSent = 'Enviado',
     this.messageNotSent = 'No enviado',
     this.discardMessage = 'Descartar',
+    this.edit = 'Editar',
+    this.editMessage = 'Editar mensaje',
+    this.edited = 'Editado',
+    this.discardEdit = 'Descartar edición',
     this.deleteForMe = 'Eliminar para mí',
     this.deleteForEveryone = 'Eliminar para todos',
     this.newChat = 'Nuevo chat',
@@ -712,6 +720,10 @@ class TinodeChatStrings {
     this.messageSent = 'Envoyé',
     this.messageNotSent = 'Non envoyé',
     this.discardMessage = 'Abandonner',
+    this.edit = 'Modifier',
+    this.editMessage = 'Modifier le message',
+    this.edited = 'Modifié',
+    this.discardEdit = 'Abandonner la modification',
     this.deleteForMe = 'Supprimer pour moi',
     this.deleteForEveryone = 'Supprimer pour tout le monde',
     this.newChat = 'Nouvelle discussion',
@@ -1245,6 +1257,18 @@ class TinodeChatStrings {
 
   /// Label of the action that drops a message that was not sent.
   final String discardMessage;
+
+  /// Label of the action that edits one of the user's messages.
+  final String edit;
+
+  /// Above the message field while a message is edited.
+  final String editMessage;
+
+  /// Before the time of a message that was edited.
+  final String edited;
+
+  /// Label of the action that drops an edit that was not sent.
+  final String discardEdit;
 
   /// Label of the action that deletes a message for the user only.
   final String deleteForMe;

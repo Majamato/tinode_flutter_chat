@@ -54,6 +54,14 @@ final class ChatMessage with ValueObject {
   /// The seq of the newest update applied, or [seq] when there is none.
   final int revision;
 
+  /// Its sender changed it after sending it. The updates of a call are the
+  /// server's, and no edits.
+  bool get isEdited => call == null && revision != seq;
+
+  /// The user can edit it: their own, and plain text. Formatted text, from
+  /// another Tinode app, would lose its format.
+  bool get isEditable => isOwn && call == null && content is PlainText;
+
   /// Images and files to show, in order; read once per [content].
   List<MessageAttachment> get attachments =>
       _attachments[content] ??= MessageAttachment.listFrom(content);

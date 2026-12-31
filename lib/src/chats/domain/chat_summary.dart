@@ -81,7 +81,8 @@ final class ChatSummary with ValueObject {
   final bool canWrite;
 
   /// The user may delete messages for everyone (`D`), e.g. a group's
-  /// owner. Others can delete only for themselves.
+  /// owner, while the server lets them: see `canDeleteForEveryoneProvider`.
+  /// Others can delete only for themselves.
   final bool canDeleteForEveryone;
 
   /// The user owns the group (`O`): deleting it deletes it for everyone.

@@ -73,7 +73,7 @@ final class TypingControllerProvider
   }
 }
 
-String _$typingControllerHash() => r'3ce711e56b23854d56fad64aadecb376a6a000c4';
+String _$typingControllerHash() => r'6494886317612e3d5735a74a0d0da4bc1abf293d';
 
 /// Typing in one open chat, both ways: [Typing] for the members typing now,
 /// and [typed] for the user's own key presses.

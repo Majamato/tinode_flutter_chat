@@ -9,47 +9,86 @@ CREATE VIRTUAL TABLE message_search USING fts5(
   tokenize = 'unicode61 remove_diacritics 2'
 );
 
--- The text of a message: plain text, or the `txt` of Drafty. Updates of
--- other messages (`head.replace`) are no bubble of their own and stay out.
+-- Finds the updates of a message (`head.replace`).
+CREATE INDEX messages_replace
+  ON messages (topic, json_extract(json, '$.head.replace'));
+
+-- The text of each message as the chat shows it: of its newest edit, or its
+-- own; plain text, or the `txt` of Drafty. Only its sender can edit it, and
+-- the later states of a call are no edits. Updates of other messages are no
+-- bubble of their own and stay out.
+CREATE VIEW message_texts AS
+  SELECT id, topic, seq,
+    CAST(CASE json_type(shown, '$.content')
+      WHEN 'text' THEN json_extract(shown, '$.content')
+      WHEN 'object' THEN json_extract(shown, '$.content.txt')
+    END AS TEXT) AS body
+  FROM (
+    SELECT m.rowid AS id, m.topic AS topic, m.seq AS seq, coalesce(
+      (
+        SELECT e.json FROM messages e
+        WHERE e.topic = m.topic
+          AND json_extract(e.json, '$.head.replace') = ':' || m.seq
+          AND json_extract(e.json, '$.head.webrtc') IS NULL
+          AND json_extract(e.json, '$.from') IS json_extract(m.json, '$.from')
+          -- The + keeps SQLite on the index above: by seq it would read
+          -- every newer message of the chat.
+          AND +e.seq > m.seq
+        ORDER BY +e.seq DESC LIMIT 1
+      ),
+      m.json
+    ) AS shown
+    FROM messages m
+    WHERE json_extract(m.json, '$.head.replace') IS NULL
+  );
+
+-- Each trigger indexes again the message its row is about: the one it
+-- updates, or itself. An edit may come before its message, as older pages
+-- load last.
 CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN
+  DELETE FROM message_search WHERE rowid IN (
+    SELECT m.rowid FROM messages m WHERE m.topic = new.topic AND m.seq =
+      coalesce(CAST(substr(json_extract(new.json, '$.head.replace'), 2) AS INTEGER), new.seq)
+  );
   INSERT INTO message_search (rowid, body)
-    SELECT new.rowid, body FROM (
-      SELECT CAST(CASE json_type(new.json, '$.content')
-        WHEN 'text' THEN json_extract(new.json, '$.content')
-        WHEN 'object' THEN json_extract(new.json, '$.content.txt')
-      END AS TEXT) AS body
-    )
-    WHERE trim(coalesce(body, '')) <> ''
-      AND json_extract(new.json, '$.head.replace') IS NULL;
+    SELECT t.id, t.body FROM message_texts t
+    WHERE t.topic = new.topic
+      AND t.seq =
+        coalesce(CAST(substr(json_extract(new.json, '$.head.replace'), 2) AS INTEGER), new.seq)
+      AND trim(coalesce(t.body, '')) <> '';
 END;
 
 CREATE TRIGGER messages_search_update AFTER UPDATE ON messages BEGIN
   DELETE FROM message_search WHERE rowid = old.rowid;
+  DELETE FROM message_search WHERE rowid IN (
+    SELECT m.rowid FROM messages m WHERE m.topic = new.topic AND m.seq =
+      coalesce(CAST(substr(json_extract(new.json, '$.head.replace'), 2) AS INTEGER), new.seq)
+  );
   INSERT INTO message_search (rowid, body)
-    SELECT new.rowid, body FROM (
-      SELECT CAST(CASE json_type(new.json, '$.content')
-        WHEN 'text' THEN json_extract(new.json, '$.content')
-        WHEN 'object' THEN json_extract(new.json, '$.content.txt')
-      END AS TEXT) AS body
-    )
-    WHERE trim(coalesce(body, '')) <> ''
-      AND json_extract(new.json, '$.head.replace') IS NULL;
+    SELECT t.id, t.body FROM message_texts t
+    WHERE t.topic = new.topic
+      AND t.seq =
+        coalesce(CAST(substr(json_extract(new.json, '$.head.replace'), 2) AS INTEGER), new.seq)
+      AND trim(coalesce(t.body, '')) <> '';
 END;
 
 CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN
   DELETE FROM message_search WHERE rowid = old.rowid;
+  -- Without its edit, a message is back to its text before.
+  DELETE FROM message_search WHERE rowid IN (
+    SELECT m.rowid FROM messages m WHERE m.topic = old.topic AND m.seq =
+      CAST(substr(json_extract(old.json, '$.head.replace'), 2) AS INTEGER)
+  );
+  INSERT INTO message_search (rowid, body)
+    SELECT t.id, t.body FROM message_texts t
+    WHERE t.topic = old.topic
+      AND t.seq = CAST(substr(json_extract(old.json, '$.head.replace'), 2) AS INTEGER)
+      AND trim(coalesce(t.body, '')) <> '';
 END;
 
--- Indexes the messages already stored, when the cache gains this table.
+-- Indexes the messages already stored, when the cache gains this table or
+-- indexes them another way.
 backfillMessageSearch:
   INSERT INTO message_search (rowid, body)
-    SELECT id, body FROM (
-      SELECT m.rowid AS id, m.json AS raw,
-        CAST(CASE json_type(m.json, '$.content')
-          WHEN 'text' THEN json_extract(m.json, '$.content')
-          WHEN 'object' THEN json_extract(m.json, '$.content.txt')
-        END AS TEXT) AS body
-      FROM messages m
-    )
-    WHERE trim(coalesce(body, '')) <> ''
-      AND json_extract(raw, '$.head.replace') IS NULL;
+    SELECT t.id, t.body FROM message_texts t
+    WHERE trim(coalesce(t.body, '')) <> '';

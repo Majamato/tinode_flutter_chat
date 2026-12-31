@@ -109,9 +109,10 @@ class OwnProfile extends Table {
 final class ChatDatabase extends _$ChatDatabase {
   ChatDatabase(super.e);
 
-  /// 2: [Members]. 3: message search. 4: [OwnProfile].
+  /// 2: [Members]. 3: message search. 4: [OwnProfile]. 5: message search
+  /// follows edits.
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -121,13 +122,25 @@ final class ChatDatabase extends _$ChatDatabase {
       }
       if (from < 3) {
         await m.create(messageSearch);
+      }
+      if (from < 4) {
+        await m.createTable(ownProfile);
+      }
+      if (from < 5) {
+        for (final trigger in [
+          messagesSearchInsert,
+          messagesSearchUpdate,
+          messagesSearchDelete,
+        ]) {
+          await customStatement('DROP TRIGGER IF EXISTS ${trigger.entityName}');
+        }
+        await customStatement('DELETE FROM message_search');
+        await m.create(messagesReplace);
+        await m.create(messageTexts);
         await m.create(messagesSearchInsert);
         await m.create(messagesSearchUpdate);
         await m.create(messagesSearchDelete);
         await backfillMessageSearch();
-      }
-      if (from < 4) {
-        await m.createTable(ownProfile);
       }
     },
   );

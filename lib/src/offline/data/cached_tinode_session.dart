@@ -4,6 +4,7 @@ import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:drift/native.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/attachments/data/file_store.dart';
@@ -40,6 +41,7 @@ import 'package:tinode_flutter_chat/src/push/domain/tinode_push_names.dart';
 import 'package:tinode_flutter_chat/src/search/domain/found_message.dart';
 import 'package:tinode_flutter_chat/src/session/data/tinode_session.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
+import 'package:tinode_flutter_chat/src/shared/domain/delete_for_everyone_limit.dart';
 
 /// Messages fetched per page while looking for a message whose fate a drop
 /// left unknown.
@@ -1096,6 +1098,7 @@ final class CachedTinodeSession implements ChatSession {
     );
     final deleted = await _store.messagesInRanges(topic, ranges);
     await _store.deleteMessages(topic, ranges);
+    await _dropEdits(await _waitingEdits(topic, ranges));
     await _forgetKeptFiles(deleted);
     if (!_closed) {
       _deletions.add(TopicDeletion(topic, ranges));
@@ -1124,6 +1127,49 @@ final class CachedTinodeSession implements ChatSession {
     _emit(OutgoingChanged(message));
     _kick();
     return message;
+  }
+
+  @override
+  Future<OutgoingMessage> edit(
+    String topic,
+    int seq,
+    MessageContent content,
+  ) async {
+    final superseded = await _waitingEdits(topic, [SeqRange.single(seq)]);
+    final entry = await _store.enqueuePublish(
+      topic,
+      newClientId(),
+      content,
+      clock.now().toUtc(),
+      replaces: seq,
+    );
+    final message = entry.toOutgoing();
+    _emit(OutgoingChanged(message));
+    // Only now, so that the user never loses both.
+    await _dropEdits(superseded);
+    _kick();
+    return message;
+  }
+
+  /// The edits of [topic]'s messages in [ranges] still in the outbox and
+  /// not on their way.
+  Future<List<OutboxEntry>> _waitingEdits(
+    String topic,
+    List<SeqRange> ranges,
+  ) async => [
+    for (final entry in await _store.outbox(topic: topic))
+      if (entry.replaces case final target?
+          when !entry.inFlight && ranges.any((r) => r.contains(target)))
+        entry,
+  ];
+
+  /// Drops [edits], which something newer made pointless.
+  Future<void> _dropEdits(List<OutboxEntry> edits) async {
+    for (final edit in edits) {
+      if (await _store.removeOutbox(edit.id)) {
+        _emit(OutgoingDiscarded(edit.topic, edit.clientId!));
+      }
+    }
   }
 
   @override
@@ -1385,13 +1431,23 @@ final class CachedTinodeSession implements ChatSession {
     unawaited(_write(() => _calls.deleteRanges(topic, ranges)));
     await _write(() async {
       final deleted = await _store.messagesInRanges(topic, ranges);
-      await _store.deleteMessages(topic, ranges);
+      final senders = {for (final m in deleted) m.seq: m.from};
+      final edits = [
+        for (final edit in await _store.editsOf(topic, ranges))
+          // Anyone can claim to edit a message; only its sender does.
+          if (senders.containsKey(edit.head?.replacesSeq) &&
+              senders[edit.head?.replacesSeq] == edit.from)
+            SeqRange.single(edit.seq),
+      ];
+      await _dropEdits(await _waitingEdits(topic, ranges));
+      await _store.deleteMessages(topic, [...ranges, ...edits]);
       if (!await _isFormer(topic)) {
         await _store.enqueueDelete(
           topic,
-          ranges,
+          [...ranges, ...edits],
           hard: forEveryone,
           createdAt: clock.now().toUtc(),
+          oldest: deleted.map((m) => m.time.toUtc()).minOrNull,
         );
       }
       await _forgetKeptFiles(deleted);
@@ -1570,12 +1626,12 @@ final class CachedTinodeSession implements ChatSession {
         _emit(OutgoingChanged(entry.toOutgoing(sending: true)));
         // With its ref now; the client lists the upload in the packet.
         final content = entry.attachment?.content ?? entry.content;
+        final head = {
+          if (entry.replaces case final seq?) 'replace': ':$seq',
+          clientIdHeadKey: clientId,
+        };
         try {
-          final ack = await _remote.publish(
-            entry.topic,
-            content,
-            head: {clientIdHeadKey: clientId},
-          );
+          final ack = await _remote.publish(entry.topic, content, head: head);
           await _complete(
             entry,
             DataMessage(
@@ -1585,7 +1641,7 @@ final class CachedTinodeSession implements ChatSession {
               from: userId,
               head: MessageHead.fromJson({
                 if (content is DraftyContent) 'mime': MessageHead.draftyMime,
-                clientIdHeadKey: clientId,
+                ...head,
               }),
               content: content,
             ),
@@ -1594,11 +1650,21 @@ final class CachedTinodeSession implements ChatSession {
           _sending = null;
         }
       case OutboxKind.delete:
-        final deleteId = await _remote.deleteMessages(
-          entry.topic,
-          entry.ranges,
-          hard: entry.hard,
-        );
+        if (entry.hard && _isTooOldToDelete(entry)) {
+          await _giveUp(entry, ChatFailure.rejected);
+          return;
+        }
+        // An edit on its way when its message was deleted got its seq only
+        // now.
+        final late = [
+          for (final edit in await _store.editsOf(entry.topic, entry.ranges))
+            if (edit.from == userId) SeqRange.single(edit.seq),
+        ];
+        final deleteId = await _remote.deleteMessages(entry.topic, [
+          ...entry.ranges,
+          ...late,
+        ], hard: entry.hard);
+        await _store.deleteMessages(entry.topic, late);
         // Only the next delete ID can be recorded: anything between would
         // be deletions this cache has not applied yet.
         if (deleteId == await _store.syncedDeleteId(entry.topic) + 1) {
@@ -1609,6 +1675,16 @@ final class CachedTinodeSession implements ChatSession {
         _remote.markRead(entry.topic, entry.seq!);
         await _store.removeOutbox(entry.id);
     }
+  }
+
+  /// Whether a deletion for everyone waited past the server's limit. The
+  /// server would say it's done and keep the messages.
+  bool _isTooOldToDelete(OutboxEntry entry) {
+    final until = switch (entry.oldest) {
+      final sentAt? => _remote.serverInfo.deletableForEveryoneUntil(sentAt),
+      null => null,
+    };
+    return until != null && !clock.now().isBefore(until);
   }
 
   /// Entries sent before a drop may have reached the server: look for

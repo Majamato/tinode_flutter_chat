@@ -486,6 +486,147 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   }
 }
 
+class MessageText extends DataClass {
+  final int id;
+  final String topic;
+  final int seq;
+  final String body;
+  const MessageText({
+    required this.id,
+    required this.topic,
+    required this.seq,
+    required this.body,
+  });
+  factory MessageText.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MessageText(
+      id: serializer.fromJson<int>(json['id']),
+      topic: serializer.fromJson<String>(json['topic']),
+      seq: serializer.fromJson<int>(json['seq']),
+      body: serializer.fromJson<String>(json['body']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'topic': serializer.toJson<String>(topic),
+      'seq': serializer.toJson<int>(seq),
+      'body': serializer.toJson<String>(body),
+    };
+  }
+
+  MessageText copyWith({int? id, String? topic, int? seq, String? body}) =>
+      MessageText(
+        id: id ?? this.id,
+        topic: topic ?? this.topic,
+        seq: seq ?? this.seq,
+        body: body ?? this.body,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('MessageText(')
+          ..write('id: $id, ')
+          ..write('topic: $topic, ')
+          ..write('seq: $seq, ')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, topic, seq, body);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessageText &&
+          other.id == this.id &&
+          other.topic == this.topic &&
+          other.seq == this.seq &&
+          other.body == this.body);
+}
+
+class MessageTexts extends ViewInfo<MessageTexts, MessageText>
+    implements HasResultSet {
+  final String? _alias;
+  @override
+  final _$ChatDatabase attachedDatabase;
+  MessageTexts(this.attachedDatabase, [this._alias]);
+  @override
+  List<GeneratedColumn> get $columns => [id, topic, seq, body];
+  @override
+  String get aliasedName => _alias ?? entityName;
+  @override
+  String get entityName => 'message_texts';
+  @override
+  Map<SqlDialect, String> get createViewStatements => {
+    SqlDialect.sqlite:
+        'CREATE VIEW message_texts AS SELECT id, topic, seq, CAST(CASE json_type(shown, \'\$.content\') WHEN \'text\' THEN json_extract(shown, \'\$.content\') WHEN \'object\' THEN json_extract(shown, \'\$.content.txt\') END AS TEXT) AS body FROM (SELECT m."rowid" AS id, m.topic AS topic, m.seq AS seq, coalesce((SELECT e.json FROM messages AS e WHERE e.topic = m.topic AND json_extract(e.json, \'\$.head.replace\') = \':\' || m.seq AND json_extract(e.json, \'\$.head.webrtc\') IS NULL AND json_extract(e.json, \'\$.from\') IS json_extract(m.json, \'\$.from\') AND +e.seq > m.seq ORDER BY +e.seq DESC LIMIT 1), m.json) AS shown FROM messages AS m WHERE json_extract(m.json, \'\$.head.replace\') IS NULL)',
+  };
+  @override
+  MessageTexts get asDslTable => this;
+  @override
+  MessageText map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MessageText(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      topic: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic'],
+      )!,
+      seq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seq'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+    );
+  }
+
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+  );
+  late final GeneratedColumn<String> topic = GeneratedColumn<String>(
+    'topic',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+  );
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+    'seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+  );
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+  );
+  @override
+  MessageTexts createAlias(String alias) {
+    return MessageTexts(attachedDatabase, alias);
+  }
+
+  @override
+  Query? get query => null;
+  @override
+  Set<String> get readTables => const {'messages'};
+}
+
 class $ChatsTable extends Chats with TableInfo<$ChatsTable, ChatRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2034,16 +2175,21 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
   $ChatDatabaseManager get managers => $ChatDatabaseManager(this);
   late final MessageSearch messageSearch = MessageSearch(this);
   late final $MessagesTable messages = $MessagesTable(this);
+  late final Index messagesReplace = Index(
+    'messages_replace',
+    'CREATE INDEX messages_replace ON messages (topic, json_extract(json, \'\$.head.replace\'))',
+  );
+  late final MessageTexts messageTexts = MessageTexts(this);
   late final Trigger messagesSearchInsert = Trigger(
-    'CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN INSERT INTO message_search ("rowid", body) SELECT new."rowid", body FROM (SELECT CAST(CASE json_type(new.json, \'\$.content\') WHEN \'text\' THEN json_extract(new.json, \'\$.content\') WHEN \'object\' THEN json_extract(new.json, \'\$.content.txt\') END AS TEXT) AS body) WHERE trim(coalesce(body, \'\')) <> \'\' AND json_extract(new.json, \'\$.head.replace\') IS NULL;END',
+    'CREATE TRIGGER messages_search_insert AFTER INSERT ON messages BEGIN DELETE FROM message_search WHERE "rowid" IN (SELECT m."rowid" FROM messages AS m WHERE m.topic = new.topic AND m.seq = coalesce(CAST(substr(json_extract(new.json, \'\$.head.replace\'), 2) AS INTEGER), new.seq));INSERT INTO message_search ("rowid", body) SELECT t.id, t.body FROM message_texts AS t WHERE t.topic = new.topic AND t.seq = coalesce(CAST(substr(json_extract(new.json, \'\$.head.replace\'), 2) AS INTEGER), new.seq) AND trim(coalesce(t.body, \'\')) <> \'\';END',
     'messages_search_insert',
   );
   late final Trigger messagesSearchUpdate = Trigger(
-    'CREATE TRIGGER messages_search_update AFTER UPDATE ON messages BEGIN DELETE FROM message_search WHERE "rowid" = old."rowid";INSERT INTO message_search ("rowid", body) SELECT new."rowid", body FROM (SELECT CAST(CASE json_type(new.json, \'\$.content\') WHEN \'text\' THEN json_extract(new.json, \'\$.content\') WHEN \'object\' THEN json_extract(new.json, \'\$.content.txt\') END AS TEXT) AS body) WHERE trim(coalesce(body, \'\')) <> \'\' AND json_extract(new.json, \'\$.head.replace\') IS NULL;END',
+    'CREATE TRIGGER messages_search_update AFTER UPDATE ON messages BEGIN DELETE FROM message_search WHERE "rowid" = old."rowid";DELETE FROM message_search WHERE "rowid" IN (SELECT m."rowid" FROM messages AS m WHERE m.topic = new.topic AND m.seq = coalesce(CAST(substr(json_extract(new.json, \'\$.head.replace\'), 2) AS INTEGER), new.seq));INSERT INTO message_search ("rowid", body) SELECT t.id, t.body FROM message_texts AS t WHERE t.topic = new.topic AND t.seq = coalesce(CAST(substr(json_extract(new.json, \'\$.head.replace\'), 2) AS INTEGER), new.seq) AND trim(coalesce(t.body, \'\')) <> \'\';END',
     'messages_search_update',
   );
   late final Trigger messagesSearchDelete = Trigger(
-    'CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN DELETE FROM message_search WHERE "rowid" = old."rowid";END',
+    'CREATE TRIGGER messages_search_delete AFTER DELETE ON messages BEGIN DELETE FROM message_search WHERE "rowid" = old."rowid";DELETE FROM message_search WHERE "rowid" IN (SELECT m."rowid" FROM messages AS m WHERE m.topic = old.topic AND m.seq = CAST(substr(json_extract(old.json, \'\$.head.replace\'), 2) AS INTEGER));INSERT INTO message_search ("rowid", body) SELECT t.id, t.body FROM message_texts AS t WHERE t.topic = old.topic AND t.seq = CAST(substr(json_extract(old.json, \'\$.head.replace\'), 2) AS INTEGER) AND trim(coalesce(t.body, \'\')) <> \'\';END',
     'messages_search_delete',
   );
   late final $ChatsTable chats = $ChatsTable(this);
@@ -2057,7 +2203,7 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
   );
   Future<int> backfillMessageSearch() {
     return customInsert(
-      'INSERT INTO message_search ("rowid", body) SELECT id, body FROM (SELECT m."rowid" AS id, m.json AS raw, CAST(CASE json_type(m.json, \'\$.content\') WHEN \'text\' THEN json_extract(m.json, \'\$.content\') WHEN \'object\' THEN json_extract(m.json, \'\$.content.txt\') END AS TEXT) AS body FROM messages AS m) WHERE trim(coalesce(body, \'\')) <> \'\' AND json_extract(raw, \'\$.head.replace\') IS NULL',
+      'INSERT INTO message_search ("rowid", body) SELECT t.id, t.body FROM message_texts AS t WHERE trim(coalesce(t.body, \'\')) <> \'\'',
       variables: [],
       updates: {messageSearch},
     );
@@ -2070,6 +2216,8 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     messageSearch,
     messages,
+    messagesReplace,
+    messageTexts,
     messagesSearchInsert,
     messagesSearchUpdate,
     messagesSearchDelete,
@@ -2087,7 +2235,10 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
         'messages',
         limitUpdateKind: UpdateKind.insert,
       ),
-      result: [TableUpdate('message_search', kind: UpdateKind.insert)],
+      result: [
+        TableUpdate('message_search', kind: UpdateKind.delete),
+        TableUpdate('message_search', kind: UpdateKind.insert),
+      ],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -2104,7 +2255,10 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
         'messages',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('message_search', kind: UpdateKind.delete)],
+      result: [
+        TableUpdate('message_search', kind: UpdateKind.delete),
+        TableUpdate('message_search', kind: UpdateKind.insert),
+      ],
     ),
   ]);
   @override

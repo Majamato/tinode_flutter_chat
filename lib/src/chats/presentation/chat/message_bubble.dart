@@ -27,7 +27,8 @@ import 'package:tinode_flutter_chat/src/voice/presentation/voice_bubble_content.
 /// text, a voice message its recording to play, and a message with
 /// images or files shows them above its caption. The last of a run has
 /// the tail; in a group, others' messages carry the sender's name and
-/// avatar at the edges of a run. A long press offers to delete it. The
+/// avatar at the edges of a run. An edit still in the outbox shows already,
+/// with its own status. A long press offers to edit or delete it. The
 /// host's bubble builder, if any, gets the last word.
 class MessageBubble extends ConsumerWidget {
   const MessageBubble({required this.topic, required this.seq, super.key});
@@ -38,6 +39,7 @@ class MessageBubble extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final message = ref.watch(chatMessageProvider(topic, seq));
+    final edit = ref.watch(messageEditProvider(topic, seq));
     final run = ref.watch(messageRunProvider(topic, seq));
     final (fromMember, showName) = ref.watch(
       messageSenderProvider(
@@ -53,6 +55,8 @@ class MessageBubble extends ConsumerWidget {
     final own = message.isOwn;
     final foreground = own ? theme.onOwnBubbleColor : theme.onPeerBubbleColor;
     final attachments = message.attachments;
+    final text = edit?.content.text ?? message.caption;
+    final edited = edit != null || message.isEdited;
     final onPhoto =
         message.call == null &&
         AttachmentMessageBody.overPhoto(attachments, message.caption);
@@ -66,6 +70,8 @@ class MessageBubble extends ConsumerWidget {
           ? theme.ownMetaColor
           : theme.peerMetaColor,
       own: own,
+      edited: edited,
+      editStatus: edit?.status,
       readColor: onPhoto ? theme.mediaReadReceiptColor : null,
     );
 
@@ -106,7 +112,7 @@ class MessageBubble extends ConsumerWidget {
         BubbleFrame.textPadding,
         BubbleTextLayout(
           text: Text(
-            message.caption,
+            text,
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(color: foreground),
@@ -154,12 +160,16 @@ class MessageBubble extends ConsumerWidget {
           seq: seq,
           senderId: message.from,
           own: own,
-          text: message.caption,
+          text: text,
           time: message.time,
           kind: kind,
           startsRun: run.startsRun,
           endsRun: run.endsRun,
-          status: own ? bubbleStatusOfReceipt(receipt) : null,
+          edited: edited,
+          status: switch (edit) {
+            final edit? => bubbleStatusOfOutbox(edit.status),
+            null => own ? bubbleStatusOfReceipt(receipt) : null,
+          },
         ),
         bubble,
       );

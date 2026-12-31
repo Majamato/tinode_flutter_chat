@@ -5,9 +5,12 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/attachments/presentation/attachment_error_message.dart';
+import 'package:tinode_flutter_chat/src/chats/application/editing_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/send_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/typing_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/edited_message.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/attach_button.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/editing_bar.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/send_button.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_surface.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
@@ -32,6 +35,11 @@ import 'package:tinode_flutter_chat/src/voice/presentation/voice_failure_message
 /// composer's place, growing on the spring, until the recording is sent or
 /// deleted; the field keeps its text meanwhile. Hiding the app drops the
 /// recording, paused or not.
+///
+/// While a message is edited ([EditingController]), the [EditingBar] shows
+/// above the field, which holds the message's text, and only saving is left:
+/// nothing to attach or record, and no typing told. What the user was
+/// writing before is back afterwards.
 class Composer extends ConsumerStatefulWidget {
   const Composer({required this.topic, super.key});
 
@@ -46,6 +54,10 @@ class _ComposerState extends ConsumerState<Composer> {
   static const _side = 8.0;
 
   final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  /// What the field held before editing took it.
+  TextEditingValue _draft = TextEditingValue.empty;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -58,6 +70,7 @@ class _ComposerState extends ConsumerState<Composer> {
   void dispose() {
     _lifecycle.dispose();
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -123,18 +136,49 @@ class _ComposerState extends ConsumerState<Composer> {
     ChatNotices.of(context).failure(message);
   }
 
+  EditingController get _editing =>
+      ref.read(editingControllerProvider(widget.topic).notifier);
+
   Future<void> _send() async {
-    final sent = await ref
-        .read(sendControllerProvider(widget.topic).notifier)
-        .send(_text.text);
+    final edited = ref.read(editingControllerProvider(widget.topic));
+    if (edited != null && _text.text.trim() == edited.text.trim()) {
+      return _editing.finish();
+    }
+    final sender = ref.read(sendControllerProvider(widget.topic).notifier);
+    final sent = edited == null
+        ? await sender.send(_text.text)
+        : await sender.edit(edited.seq, _text.text);
     if (sent && mounted) {
-      _text.clear();
+      if (edited == null) {
+        _text.clear();
+      } else {
+        _editing.finish();
+      }
       unawaited(HapticFeedback.lightImpact());
     }
   }
 
-  void _onTyped(String _) =>
+  void _onEditing(EditedMessage? previous, EditedMessage? next) {
+    if (previous == null) {
+      _draft = _text.value;
+    }
+    if (next == null) {
+      _text.value = _draft;
+      _draft = TextEditingValue.empty;
+      return;
+    }
+    _text.value = TextEditingValue(
+      text: next.text,
+      selection: TextSelection.collapsed(offset: next.text.length),
+    );
+    _focus.requestFocus();
+  }
+
+  void _onTyped(String _) {
+    if (ref.read(editingControllerProvider(widget.topic)) == null) {
       ref.read(typingControllerProvider(widget.topic).notifier).typed();
+    }
+  }
 
   void _onSubmitted(String _) => unawaited(_send());
 
@@ -150,7 +194,13 @@ class _ComposerState extends ConsumerState<Composer> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(sendControllerProvider(widget.topic), _onSendState);
+    ref
+      ..listen(sendControllerProvider(widget.topic), _onSendState)
+      ..listen<EditedMessage?>(
+        editingControllerProvider(widget.topic),
+        _onEditing,
+      );
+    final edited = ref.watch(editingControllerProvider(widget.topic));
     final recording = ref.watch(
       voiceRecorderControllerProvider(
         widget.topic,
@@ -175,24 +225,37 @@ class _ComposerState extends ConsumerState<Composer> {
         : Padding(
             padding: const EdgeInsets.symmetric(horizontal: _side),
             child: TextFieldTapRegion(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 spacing: 8,
                 children: [
-                  AttachButton(topic: widget.topic),
-                  Expanded(
-                    child: MessageField(
-                      controller: _text,
-                      hintText: TinodeChatStrings.of(context).messageHint,
-                      onChanged: _onTyped,
-                      onSubmitted: _onSubmitted,
-                    ),
-                  ),
-                  SendButton(
-                    topic: widget.topic,
-                    text: _text,
-                    onSend: _send,
-                    onRecord: () => unawaited(_record()),
+                  if (edited != null)
+                    EditingBar(text: edited.text, onCancel: _editing.finish),
+                  Row(
+                    // The field keeps its state as the bar comes and goes.
+                    key: const ValueKey('field'),
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: 8,
+                    children: [
+                      if (edited == null) AttachButton(topic: widget.topic),
+                      Expanded(
+                        key: const ValueKey('text'),
+                        child: MessageField(
+                          controller: _text,
+                          focusNode: _focus,
+                          hintText: TinodeChatStrings.of(context).messageHint,
+                          onChanged: _onTyped,
+                          onSubmitted: _onSubmitted,
+                        ),
+                      ),
+                      SendButton(
+                        topic: widget.topic,
+                        text: _text,
+                        editing: edited != null,
+                        onSend: _send,
+                        onRecord: () => unawaited(_record()),
+                      ),
+                    ],
                   ),
                 ],
               ),
