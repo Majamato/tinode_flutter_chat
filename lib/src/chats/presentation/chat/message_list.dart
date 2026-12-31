@@ -38,7 +38,7 @@ class _MessageListState extends ConsumerState<MessageList> {
   static const _loadOlderExtent = 400.0;
 
   /// Room between the bubbles and the sides of the screen.
-  static const _sideRoom = 10.0;
+  static const _sideRoom = 14.0;
 
   /// Room between the app bar and the top of the list.
   static const _topRoom = 4.0;

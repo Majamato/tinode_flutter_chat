@@ -21,7 +21,7 @@ is the default. Its roles:
 |---|---|
 | `primary` | Primary buttons, the send button, selected chips, unread badges, the FAB, the active tab; read ticks and the voice player on own bubbles in light mode. White text on it passes 4.5:1. |
 | `night` | `primary` in dark mode, a little lifted from near-black, and the own bubbles there. White text on it passes 4.5:1. |
-| `bubble` | Optional. Own bubbles in light mode, under near-black text (white if it is dark). By default `lightBubble`, `primary` at 26 % over white: a muted tint of the brand. |
+| `bubble` | Optional. Own bubbles in light mode, under near-black text (white if it is dark). By default `lightBubble`, a light tint in the brand's hue. |
 | `bright` | Decoration only: waveform highlights, photo placeholders, call blobs, recording rings. Never behind text. |
 | `accent` | The clashing pop for small decorations. Never behind small text. |
 | `soft` | Secondary buttons and Material's containers in light mode. |
@@ -39,7 +39,7 @@ The status bar is clear, with dark icons over light screens and light ones over 
 
 ## Neutrals and semantic colors
 
-`ChatNeutrals.light` and `.dark`: `page` (outermost, and the dark wallpaper; `pageColor` behind
+`ChatNeutrals.light` and `.dark`: `page` (outermost; `pageColor` behind
 settings), `background` (lists, sheets), `surface` (inputs, chips), `card` (settings groups:
 `cardColor`, radius `cardRadius` 20), `peerBubble`, `text`,
 `muted` (times, previews, labels), `line` (dividers, borders), `glass`, `glassEdge` and
@@ -69,8 +69,9 @@ Timers and durations use tabular figures.
 
 ## Shape and spacing
 
-4 px grid; 16 px screen padding; bubbles 10 px from the edges. Radii in `TinodeChatTheme`:
-`bubbleRadius` 20, `photoRadius` 15, `composerRadius` 22, `fieldRadius` 14, `buttonRadius` 16,
+4 px grid; 16 px screen padding; bubbles 14 px from the edges, half of it for the
+tail. Radii in `TinodeChatTheme`:
+`bubbleRadius` 18, `joinedBubbleRadius` 7 (where two bubbles of a run meet), `photoRadius` 15, `composerRadius` 22, `fieldRadius` 14, `buttonRadius` 16,
 `sheetRadius` 28; chips and badges are stadiums. Touch targets are at least 44 × 44. Icons are
 24 px [Phosphor](https://phosphoricons.com) strokes (`TinodeChatIcons`), never emoji: Regular,
 Fill for the current tab, play, pause and hang up, Bold for the small ticks and the send arrow.
@@ -102,29 +103,43 @@ Sizes are `ChatIconSize`, never a number:
 
 ## Bubbles
 
-- Fully rounded, at most 78% of the width. The last bubble of a run has a tail at its bottom
-  corner (`bubbleTail`): bottom left for others, mirrored bottom right for the user's own.
-- `sameRunGap` (2 px) between the bubbles of a run, `newRunGap` (12 px) between runs.
+- One idea: in light mode every bubble is lighter than the wallpaper, so it floats on it.
+- Round, at most 78% of the width. On the sender's side, the corners where two bubbles of a run
+  meet are tighter (`joinedBubbleRadius`), so a run reads as one piece. Its last bubble has a
+  curved tail (`bubbleTail`, `BubbleTail.curved`) that flows 7 px out of its side, level with
+  its bottom: at the left for others, mirrored at the right for the user's own.
+- `sameRunGap` (2 px) between the bubbles of a run, `newRunGap` (9 px) between runs.
+- A soft edge (`bubbleShadowColor`, 1 px down) under bubble and tail as one shape.
 - Own: `ownBubbleColor` with `onOwnBubbleColor` text and `ownMetaColor` time and ticks, the
   ticks of a read message in `readReceiptColor`. As in Telegram and WhatsApp, light mode puts
-  near-black text on a muted tint of the brand (`palette.lightBubble`), with the time and
-  ticks in `ink` at 80 % (4.5:1 on the bubble) and read ticks in `primary`; others' bubbles
-  are white on the lighter wallpaper. Every palette the user picks in Appearance derives its
+  near-black text on a light tint of the brand (`palette.lightBubble`), with the time and
+  ticks in the brand's hue (4.5:1 on the bubble) and read ticks in `primary`; others' bubbles
+  are white. Every palette the user picks in Appearance derives its
   own, so the chat follows the pick. Dark mode fills own bubbles with `night` under white
-  text.
+  text, its time at 85 % or as much more as it needs to read.
   Others: `peerBubbleColor`, `onPeerBubbleColor`, `peerMetaColor`.
 - An edited message says "Edited" before its time, in the same style.
 - The brand's strong color for actions is `actionColor` / `onActionColor` (the send button,
-  the recording panel's send, others' voice players), so it stays strong while own bubbles are
-  light; `ownAccentColor` is the brand drawn on an own bubble (its voice player).
+  the recording panel's send), so it stays strong while own bubbles are
+  light; `ownAccentColor` is the brand drawn on an own bubble (its voice player) and
+  `peerAccentColor` on others'.
+- A call: a phone or a camera on a 38 px round tint, its direction and kind (15/600), and below
+  them how it went, with the time and ticks at the end of that line. One that failed is in
+  `ownFailedColor` or `peerFailedColor`: a red that reads on the bubble, or white on a strong
+  color.
 - The time and ticks sit at the end of the last line when they fit, else on a line of their
   own (`BubbleTextLayout`). On a photo without a caption they sit on a dark pill over it.
-- Padding: text 7 × 12, files and calls 10 × 12, photos 4 (caption 2 × 8 × 6 below).
-  A photo's bubble takes the photo's radius plus that 4 px (19), so the rim is even. The tail's
+- Padding: text 7 × 12, files 10 × 12, calls 8 × 12 (9 before the round tint), photos 3 (caption
+  2 × 8 × 6 below). A photo's bubble takes the photo's radius plus that 3 px (18), so the rim is even. The tail's
   base reaches into the bubble, so it stays joined to a photo's thin rim.
-- The wallpaper is a flat `wallpaperColor`, as in the design. In light mode it is
-  `lightWallpaper`, `primary` at 6 % over a light grey: its lightness sits between others'
-  white bubbles and the own tint, so both stand out from it by at least 1.2:1. The first message of a day has a `dateChipColor` pill above it, in white.
+- The wallpaper (`wallpaper`, a `TinodeWallpaper`) is a base with three wide glows, in the
+  brand's hue, its neighbours' and the accent's, under faint line drawings (`ChatDoodles`). It
+  is painted into a picture once per size and colors, as messages scroll over it. A host that
+  sets `wallpaperColor` instead gets that flat color.
+- All of these colors come from the palette's `primary` and `accent` in `ChatTones`, which mixes
+  them in OKLCH: a lightness there looks equally light in every hue, so one recipe fits every
+  palette. Tests check their contrast around the whole wheel.
+- The first message of a day has a `dateChipColor` pill above it, in white.
 - While someone types, a bubble with three bouncing dots (`peerMetaColor`) sits at the bottom.
 - A host wraps or replaces any bubble with `TinodeChat.bubbleBuilder`, which gets a
   `TinodeBubble` and the default bubble.
@@ -353,7 +368,9 @@ while busy.
 
 ## Chat screen
 
-- The messages scroll under the glass app bar, fading from `wallpaperColor`: a back pill
+- The messages scroll under the glass app bar and fade out there and at the bottom edge, so the
+  wallpaper shows untouched (`WallpaperFade`; over a flat wallpaper the bars fade in its color
+  instead). On the bar: a back pill
   (the chevron, and the other chats' unread count in a badge), a pill with the chat's 34 px
   photo (or initials), then the name (15/700) over who is typing, "online" in `linkColor`, or
   "last seen …" in `outline` (`bodySmall`),
@@ -363,7 +380,7 @@ while busy.
   under the name is a 10 px spinner (stroke 1.5) and "Reconnecting…" in `bodySmall`, both in
   `outline`. It outranks typing, "online" and last seen, which are stale meanwhile.
 - The composer has no bar: three pieces of glass float 8 px above the keyboard, or above the
-  home indicator, over a fade of the wallpaper: the round attach button, the field
+  home indicator, over the messages' fade: the round attach button, the field
   (`composerRadius`, transparent inside, 44 px for one line, up to five) and the round send
   button. A read-only chat shows a glass pill instead. The messages are padded by the
   composer's height, keyboard included, in the same frame it changes.
@@ -497,8 +514,8 @@ A screen with nothing to show yet shows its skeleton, never a centred spinner: b
   fixed list, so the rows don't look stamped and don't change between frames.
 - Bones are `skeletonColor` (`ChatNeutrals.skeleton`); a chat's are the bubbles' own colours, on
   the wallpaper.
-- **Shimmer** (`SkeletonShimmer`): one band of `skeletonHighlightColor` (a chat's: the
-  wallpaper at 60 %) sweeps across the whole skeleton, start to end and slightly slanted, every
+- **Shimmer** (`SkeletonShimmer`): one band of `skeletonHighlightColor` (a chat's:
+  `wallpaperColor` at 60 %) sweeps across the whole skeleton, start to end and slightly slanted, every
   1.4 s. Only the band is painted over the bones, so each keeps its colour.
 - Screen readers hear "Loading…" once (a live region), not the bones; the skeleton takes no
   touches.

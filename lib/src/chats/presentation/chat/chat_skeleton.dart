@@ -43,9 +43,9 @@ class ChatSkeleton extends StatelessWidget {
           reverse: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-            10,
+            14,
             padding.top + 4,
-            10,
+            14,
             padding.bottom + 12,
           ),
           itemCount: _bubbles.length,

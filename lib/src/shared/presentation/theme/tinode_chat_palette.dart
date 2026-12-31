@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/value_object.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/theme/chat_tones.dart';
 
 /// The brand colors the chat is drawn from: one strong color for the
 /// user's own messages and the primary actions, and the few that go with
@@ -93,24 +94,16 @@ final class TinodeChatPalette with ValueObject {
   /// of [primary] when null. A dark color gets white text instead.
   final Color? bubble;
 
-  /// The user's own messages in light mode: [bubble], or [primary] at
-  /// 26 % over white, a muted tint of the brand that stands out from the
-  /// wallpaper and the white bubbles of others.
-  Color get lightBubble =>
-      bubble ??
-      Color.alphaBlend(
-        primary.withValues(alpha: 0.26),
-        const Color(0xFFFFFFFF),
-      );
+  ChatTones get _tones => ChatTones(primary: primary, accent: accent);
 
-  /// The chat's wallpaper in light mode: [primary] at 6 % over a light
-  /// grey. Its lightness sits between the white bubbles of others and the
-  /// own tint, so both stand out on it by about 1.2:1, and it is greyer
-  /// than the own tint, which sets that apart by hue too.
-  Color get lightWallpaper => Color.alphaBlend(
-    primary.withValues(alpha: 0.06),
-    const Color(0xFFF0F0F0),
-  );
+  /// The user's own messages in light mode: [bubble], or a clear, light
+  /// tint of [primary], lighter than the wallpaper so it floats on it.
+  Color get lightBubble => bubble ?? _tones.lightOwnBubble;
+
+  /// The overall tone of the chat's wallpaper in light mode: a soft color
+  /// near [primary]'s hue, darker than the own bubbles and the white ones
+  /// of others.
+  Color get lightWallpaper => _tones.lightWallpaperColor;
 
   @override
   List<Object?> get props => [

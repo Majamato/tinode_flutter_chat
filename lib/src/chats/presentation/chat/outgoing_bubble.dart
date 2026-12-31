@@ -14,6 +14,7 @@ import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_builder_s
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_footer.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_frame.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_layout.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_style.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/captioned_attachments.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/message_slot.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/outgoing_actions_sheet.dart';
@@ -61,9 +62,7 @@ class OutgoingBubble extends ConsumerWidget {
     }
     final theme = TinodeChatTheme.of(context);
     final foreground = theme.onOwnBubbleColor;
-    final textStyle = Theme.of(
-      context,
-    ).textTheme.bodyLarge?.copyWith(color: foreground);
+    final textStyle = bubbleTextStyle(context, foreground);
     final attachment = message.attachment;
     final text = attachment?.caption ?? message.content.text;
     final onPhoto = (attachment?.isMedia ?? false) && text.isEmpty;
@@ -77,6 +76,8 @@ class OutgoingBubble extends ConsumerWidget {
     Widget bubble = BubbleFrame(
       own: true,
       tail: run.endsRun,
+      joinsAbove: !run.startsRun,
+      joinsBelow: !run.endsRun,
       padding: switch (attachment) {
         null => BubbleFrame.textPadding,
         final a when a.isMedia => BubbleFrame.photoPadding,

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/appearance/presentation/appearance_scope.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_frame.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_wallpaper.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
-/// A mini chat in the theme in use: a question and the user's answer,
-/// naming the palette, which pops in again from its tail whenever the
-/// palette changes. Decoration for screen readers. Watches the appearance.
+/// A mini chat on the wallpaper of the theme in use: a question and the
+/// user's answer, naming the palette, which pops in again from its tail
+/// whenever the palette changes. Decoration for screen readers. Watches the
+/// appearance.
 class AppearancePreview extends StatelessWidget {
   const AppearancePreview({super.key});
 
@@ -25,37 +27,39 @@ class AppearancePreview extends StatelessWidget {
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
-        child: ColoredBox(
-          color: theme.wallpaperColor,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 18, 14, 22),
-            child: Column(
-              spacing: 14,
-              children: [
-                BubbleFrame(
-                  own: false,
-                  tail: true,
-                  padding: _padding,
-                  body: Text(
-                    strings.appearancePreviewQuestion,
-                    style: text?.copyWith(color: theme.onPeerBubbleColor),
-                  ),
-                ),
-                _PopIn(
-                  key: ValueKey(palette?.id),
-                  child: BubbleFrame(
-                    own: true,
+        child: Stack(
+          children: [
+            const Positioned.fill(child: ChatWallpaper()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 18, 14, 22),
+              child: Column(
+                spacing: 14,
+                children: [
+                  BubbleFrame(
+                    own: false,
                     tail: true,
                     padding: _padding,
                     body: Text(
-                      strings.appearancePreviewAnswer(palette?.label ?? ''),
-                      style: text?.copyWith(color: theme.onOwnBubbleColor),
+                      strings.appearancePreviewQuestion,
+                      style: text?.copyWith(color: theme.onPeerBubbleColor),
                     ),
                   ),
-                ),
-              ],
+                  _PopIn(
+                    key: ValueKey(palette?.id),
+                    child: BubbleFrame(
+                      own: true,
+                      tail: true,
+                      padding: _padding,
+                      body: Text(
+                        strings.appearancePreviewAnswer(palette?.label ?? ''),
+                        style: text?.copyWith(color: theme.onOwnBubbleColor),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

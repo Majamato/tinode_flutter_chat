@@ -12,6 +12,7 @@ import 'package:tinode_flutter_chat/src/chats/presentation/chat/attachment_messa
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_builder_scope.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_frame.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_layout.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_style.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/call_bubble_content.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/message_actions_sheet.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/message_footer.dart';
@@ -75,12 +76,16 @@ class MessageBubble extends ConsumerWidget {
       readColor: onPhoto ? theme.mediaReadReceiptColor : null,
     );
 
-    final (kind, padding, body, footerBelow) = switch (message) {
+    final (kind, padding, body) = switch (message) {
       ChatMessage(:final call?) => (
         TinodeBubbleKind.call,
-        BubbleFrame.tilePadding,
-        CallBubbleContent(call: call, outgoing: own, color: foreground),
-        footer,
+        BubbleFrame.callPadding,
+        CallBubbleContent(
+          call: call,
+          outgoing: own,
+          color: foreground,
+          footer: footer,
+        ),
       ),
       ChatMessage(:final voice?) => (
         TinodeBubbleKind.voice,
@@ -91,7 +96,6 @@ class MessageBubble extends ConsumerWidget {
           own: own,
           footer: footer,
         ),
-        null,
       ),
       _ when attachments.isNotEmpty => (
         TinodeBubbleKind.attachment,
@@ -105,27 +109,22 @@ class MessageBubble extends ConsumerWidget {
           footer: footer,
           clientId: own ? message.clientId : null,
         ),
-        null,
       ),
       _ => (
         TinodeBubbleKind.text,
         BubbleFrame.textPadding,
         BubbleTextLayout(
-          text: Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: foreground),
-          ),
+          text: Text(text, style: bubbleTextStyle(context, foreground)),
           footer: footer,
         ),
-        null,
       ),
     };
 
     final frame = BubbleFrame(
       own: own,
       tail: run.endsRun,
+      joinsAbove: !run.startsRun,
+      joinsBelow: !run.endsRun,
       padding: padding,
       onLongPress: () => unawaited(
         showChatSheet<void>(
@@ -135,7 +134,6 @@ class MessageBubble extends ConsumerWidget {
       ),
       header: showName ? SenderName(topic: topic, seq: seq) : null,
       body: body,
-      footer: footerBelow,
     );
     var bubble = fromMember
         ? Row(

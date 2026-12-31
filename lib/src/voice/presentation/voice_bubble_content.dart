@@ -70,6 +70,9 @@ class VoiceBubbleContent extends ConsumerWidget {
     final shown = playback != null && playback.position > Duration.zero
         ? playback.position
         : duration;
+    final accent = own
+        ? theme.ownAccentColor
+        : theme.peerAccentColor ?? theme.actionColor;
     final meta = own ? theme.ownMetaColor : theme.peerMetaColor;
     final file = source == null ? null : ref.watch(voiceFileProvider(source));
     final onPressed = switch ((source, file)) {
@@ -87,7 +90,7 @@ class VoiceBubbleContent extends ConsumerWidget {
         children: [
           VoicePlayButton(
             playing: playback?.playing ?? false,
-            color: own ? theme.ownAccentColor : theme.actionColor,
+            color: accent,
             iconColor: own ? theme.ownBubbleColor : theme.onActionColor,
             value: voiceClock(duration),
             busy: busy,
@@ -106,7 +109,7 @@ class VoiceBubbleContent extends ConsumerWidget {
                   speed: speed?.rate ?? 1,
                   playing:
                       playback != null && playback.playing && !playback.loading,
-                  playedColor: own ? theme.ownAccentColor : theme.actionColor,
+                  playedColor: accent,
                   unplayedColor: own
                       ? theme.ownAccentColor.withValues(alpha: 0.35)
                       : theme.waveOffColor,

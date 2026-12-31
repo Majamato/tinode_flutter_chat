@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_layout.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/bubble_text_style.dart';
 
 /// Attachments one above the other, then the caption with the [footer]
 /// after its last line, at the bubble's end edge; without a caption, the
@@ -58,12 +59,7 @@ class CaptionedAttachments extends StatelessWidget {
                     ? _photoCaptionPadding
                     : const EdgeInsets.only(top: 4),
                 child: BubbleTextLayout(
-                  text: Text(
-                    caption,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyLarge?.copyWith(color: color),
-                  ),
+                  text: Text(caption, style: bubbleTextStyle(context, color)),
                   footer: footer ?? const SizedBox.shrink(),
                 ),
               ),

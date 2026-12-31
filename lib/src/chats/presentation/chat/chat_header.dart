@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_back_button.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_header_actions.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_status.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/wallpaper_fade.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_info/chat_info_screen.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_avatar.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_title.dart';
@@ -12,7 +13,7 @@ import 'package:tinode_flutter_chat/src/shared/presentation/tinode_app_bar.dart'
 /// The glass app bar over a chat: back (with the other chats' unread
 /// count), a pill with the chat's photo, name and status (typing, online,
 /// last seen) that opens the chat's info, then message search and the call
-/// buttons on one island, over a fade of the wallpaper. Watches nothing
+/// buttons on one island, over a fade of a flat wallpaper. Watches nothing
 /// itself.
 class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   const ChatHeader({required this.topic, super.key});
@@ -25,7 +26,7 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return TinodeAppBar(
-      fadeColor: TinodeChatTheme.of(context).wallpaperColor,
+      fadeColor: wallpaperFadeColor(TinodeChatTheme.of(context)),
       centerTitle: false,
       titleOnGlass: true,
       leading: ChatBackButton(topic: topic),

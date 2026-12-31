@@ -76,5 +76,7 @@ export 'src/shared/presentation/theme/tinode_chat_palette.dart'
     show TinodeChatPalette;
 export 'src/shared/presentation/theme/tinode_chat_theme.dart'
     show TinodeChatTheme;
+export 'src/shared/presentation/theme/tinode_wallpaper.dart'
+    show TinodeWallpaper;
 export 'src/shared/presentation/tinode_app_bar.dart' show TinodeAppBar;
 export 'src/shared/presentation/tinode_back_button.dart' show TinodeBackButton;

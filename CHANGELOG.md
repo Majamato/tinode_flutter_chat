@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **New look of the chat.** Colorful wallpapers with faint line drawings, lighter bubbles that float on them, runs of
+  bubbles joined into one piece with a curved tail, and call messages in two lines. All of it follows the palette, in
+  light and dark. `TinodeChatTheme` has new, optional values: `wallpaper` (a `TinodeWallpaper`), `joinedBubbleRadius`,
+  `bubbleShadowColor`, `ownFailedColor`, `peerFailedColor` and `peerAccentColor`. `fromPalette` and `materialTheme` set
+  them; a host that sets its own `wallpaperColor` keeps a flat wallpaper. `BubbleTail` looks as before, and
+  `BubbleTail.curved` is the chat's.
 - **New: editing a group.** Its owner changes the name and photo from the group's info, with the pencil in the bar.
 - **New: adding members to a group that exists,** from its info, with the picker of a new group. Who may is the server's
   `S` permission: the owner and, by Tinode's default, every member. Those already in the group say so.

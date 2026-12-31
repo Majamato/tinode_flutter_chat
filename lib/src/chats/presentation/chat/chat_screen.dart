@@ -4,13 +4,14 @@ import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_header.dart
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_wallpaper.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/composer_area.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/composer_dock.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat/wallpaper_fade.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/tinode_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_scaffold.dart';
 
 /// One chat: its messages over the wallpaper, scrolling under the glass
 /// app bar (who is typing, message search, the call buttons) and, where the
 /// user may post, the glass composer, which rises with the keyboard.
-/// Tapping the title opens the chat's info. Watches nothing itself.
+/// Tapping the title opens the chat's info. Watches no provider itself.
 class ChatScreen extends StatelessWidget {
   const ChatScreen({required this.topic, super.key});
 
@@ -52,13 +53,19 @@ class ChatScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final statusBar = MediaQuery.paddingOf(context).top;
     return GlassScaffold(
       screen: TinodeChatScreen(topic),
       appBar: ChatHeader(topic: topic),
       body: Stack(
         children: [
           const Positioned.fill(child: ChatWallpaper()),
-          Positioned.fill(child: ChatBody(topic: topic)),
+          Positioned.fill(
+            child: WallpaperFade(
+              statusBar: statusBar,
+              child: ChatBody(topic: topic),
+            ),
+          ),
         ],
       ),
       bottomBar: ComposerDock(child: ComposerArea(topic: topic)),

@@ -157,12 +157,12 @@ void main() {
       }
     });
 
-    test("matches the design's light chat: a greyish lavender wallpaper, "
-        'white bubbles from others and a muted tint for the own', () {
+    test("matches the design's light chat: a colorful wallpaper, white "
+        'bubbles from others and a light tint for the own', () {
       final theme = TinodeChatTheme.fromPalette(_plum);
 
-      expect(theme.wallpaperColor, _near(const Color(0xFFE7E3EA)));
-      expect(theme.ownBubbleColor, _near(const Color(0xFFD4C3E1)));
+      expect(theme.wallpaperColor, _near(const Color(0xFFE4BFED)));
+      expect(theme.ownBubbleColor, _near(const Color(0xFFEBDBFF)));
       expect(theme.peerBubbleColor, const Color(0xFFFFFFFF));
     });
 

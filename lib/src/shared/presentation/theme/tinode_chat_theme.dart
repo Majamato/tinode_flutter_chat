@@ -3,7 +3,9 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/chat_material_theme.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/chat_neutrals.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/theme/chat_tones.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_palette.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_wallpaper.dart';
 
 /// Colors, shapes and motion of the chat widgets.
 ///
@@ -13,7 +15,9 @@ import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_pa
 /// whole `ThemeData` in the chat's design from a [TinodeChatPalette].
 @immutable
 class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
-  /// Creates a chat theme with every value given.
+  /// Creates a chat theme with every value given; [wallpaper],
+  /// [bubbleShadowColor], [joinedBubbleRadius] and the colors that stand
+  /// in for another one may be left out.
   const TinodeChatTheme({
     required this.ownBubbleColor,
     required this.onOwnBubbleColor,
@@ -75,6 +79,12 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
     required this.springCurve,
     required this.springDuration,
     required this.fadeDuration,
+    this.wallpaper,
+    this.bubbleShadowColor = const Color(0x00000000),
+    this.joinedBubbleRadius,
+    this.ownFailedColor,
+    this.peerFailedColor,
+    this.peerAccentColor,
   });
 
   /// A chat theme derived from [theme]'s color scheme.
@@ -164,27 +174,34 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
     final ownBubble = dark ? palette.night : palette.lightBubble;
     final onOwnBubble = _onColor(ownBubble);
     final filledBubble = onOwnBubble == onPrimary;
+    final tones = ChatTones(primary: palette.primary, accent: palette.accent);
+    final peerBubble = dark ? tones.darkPeerBubble : neutrals.peerBubble;
     return TinodeChatTheme(
       ownBubbleColor: ownBubble,
       onOwnBubbleColor: onOwnBubble,
-      // On a light bubble the time and ticks take the brand's ink, as in
-      // Telegram; 80 % still passes 4.5:1 on the bubble.
+      // On a light bubble the time and ticks take the brand's hue, as in
+      // Telegram.
       ownMetaColor: filledBubble
-          ? onOwnBubble.withValues(alpha: 0.85)
-          : palette.ink.withValues(alpha: 0.8),
-      peerBubbleColor: neutrals.peerBubble,
+          ? ChatTones.fadedOn(ownBubble, onOwnBubble)
+          : tones.metaOn(ownBubble),
+      peerBubbleColor: peerBubble,
       onPeerBubbleColor: neutrals.text,
       peerMetaColor: neutrals.muted,
       ownAccentColor: filledBubble ? onPrimary : primary,
       actionColor: primary,
       onActionColor: onPrimary,
-      bubbleRadius: 20,
+      bubbleRadius: 18,
+      joinedBubbleRadius: 7,
+      bubbleShadowColor: dark
+          ? ChatTones.darkBubbleShadow
+          : tones.lightBubbleShadow,
       bubbleTail: true,
       photoRadius: 15,
       sameRunGap: 2,
-      newRunGap: 12,
-      wallpaperColor: dark ? neutrals.page : palette.lightWallpaper,
-      dateChipColor: neutrals.dateChip,
+      newRunGap: 9,
+      wallpaperColor: dark ? tones.darkWallpaperColor : palette.lightWallpaper,
+      wallpaper: dark ? tones.darkWallpaper : tones.lightWallpaper,
+      dateChipColor: dark ? tones.darkDateChip : tones.lightDateChip,
       glassColor: neutrals.glass,
       glassEdgeColor: neutrals.glassEdge,
       glassShadowColor: neutrals.glassShadow,
@@ -196,9 +213,12 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
       mutedBadgeColor: neutrals.mutedBadge,
       onlineColor: ChatNeutrals.online,
       missedCallColor: ChatNeutrals.danger,
+      ownFailedColor: ChatTones.failedOn(ownBubble),
+      peerFailedColor: ChatTones.failedOn(peerBubble),
+      peerAccentColor: tones.peerAccent,
       readReceiptColor: filledBubble ? onPrimary : primary,
       mediaReadReceiptColor: Color.lerp(primary, onPrimary, 0.75)!,
-      waveOffColor: neutrals.waveOff,
+      waveOffColor: dark ? tones.darkWaveOff : tones.lightWaveOff,
       senderNameColors: _senderNameColors(brightness),
       revealedMessageColor: primary.withValues(alpha: 0.16),
       callBackgroundColor: palette.deep,
@@ -324,8 +344,7 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
   /// (under an icon in [ownBubbleColor]) and its played bars.
   final Color ownAccentColor;
 
-  /// The brand's strong color behind icons: the send button, and the play
-  /// button and played bars of others' voice messages.
+  /// The brand's strong color behind icons, e.g. the send button.
   final Color actionColor;
 
   /// Icons on [actionColor].
@@ -346,8 +365,20 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
   /// Space between two runs.
   final double newRunGap;
 
-  /// Behind the messages of a chat.
+  /// The corners where a bubble meets the next one of its run;
+  /// [bubbleRadius] when null.
+  final double? joinedBubbleRadius;
+
+  /// The soft edge under a bubble.
+  final Color bubbleShadowColor;
+
+  /// Behind the messages of a chat: flat when there is no [wallpaper],
+  /// else its overall tone, for what needs a single color.
   final Color wallpaperColor;
+
+  /// The glows and drawings behind the messages; null for a flat
+  /// [wallpaperColor].
+  final TinodeWallpaper? wallpaper;
 
   /// Behind the date between messages, under white text.
   final Color dateChipColor;
@@ -385,6 +416,16 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
   /// Icon and status of calls that did not happen: missed, declined or
   /// not connected.
   final Color missedCallColor;
+
+  /// [missedCallColor] on [ownBubbleColor]; the same when null.
+  final Color? ownFailedColor;
+
+  /// [missedCallColor] on [peerBubbleColor]; the same when null.
+  final Color? peerFailedColor;
+
+  /// The play button and played bars of others' voice messages, under
+  /// [onActionColor]; [actionColor] when null.
+  final Color? peerAccentColor;
 
   /// The ticks of one of the user's messages that every other member read.
   final Color readReceiptColor;
@@ -494,6 +535,10 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
   Color senderNameColor(int colorIndex) =>
       senderNameColors[colorIndex % senderNameColors.length];
 
+  /// This theme with the given values changed. A new [wallpaperColor],
+  /// [missedCallColor] or [actionColor] also takes the place of what was
+  /// drawn instead of it: the [wallpaper], [ownFailedColor] and
+  /// [peerFailedColor], or [peerAccentColor].
   @override
   TinodeChatTheme copyWith({
     Color? ownBubbleColor,
@@ -556,6 +601,12 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
     Curve? springCurve,
     Duration? springDuration,
     Duration? fadeDuration,
+    TinodeWallpaper? wallpaper,
+    Color? bubbleShadowColor,
+    double? joinedBubbleRadius,
+    Color? ownFailedColor,
+    Color? peerFailedColor,
+    Color? peerAccentColor,
   }) => TinodeChatTheme(
     ownBubbleColor: ownBubbleColor ?? this.ownBubbleColor,
     onOwnBubbleColor: onOwnBubbleColor ?? this.onOwnBubbleColor,
@@ -620,6 +671,17 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
     springCurve: springCurve ?? this.springCurve,
     springDuration: springDuration ?? this.springDuration,
     fadeDuration: fadeDuration ?? this.fadeDuration,
+    wallpaper: wallpaper ?? (wallpaperColor == null ? this.wallpaper : null),
+    bubbleShadowColor: bubbleShadowColor ?? this.bubbleShadowColor,
+    joinedBubbleRadius: joinedBubbleRadius ?? this.joinedBubbleRadius,
+    ownFailedColor:
+        ownFailedColor ??
+        (missedCallColor == null ? this.ownFailedColor : null),
+    peerFailedColor:
+        peerFailedColor ??
+        (missedCallColor == null ? this.peerFailedColor : null),
+    peerAccentColor:
+        peerAccentColor ?? (actionColor == null ? this.peerAccentColor : null),
   );
 
   @override
@@ -631,6 +693,8 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
     double number(double a, double b) => lerpDouble(a, b, t)!;
     // What can't be blended switches halfway.
     final near = t < 0.5 ? this : other;
+    Color? optional(Color? a, Color? b) =>
+        a == null || b == null ? (t < 0.5 ? a : b) : color(a, b);
     List<Color> colorList(List<Color> a, List<Color> b) => a.length == b.length
         ? [for (var i = 0; i < a.length; i++) color(a[i], b[i])]
         : (t < 0.5 ? a : b);
@@ -716,6 +780,18 @@ class TinodeChatTheme extends ThemeExtension<TinodeChatTheme> {
       springCurve: near.springCurve,
       springDuration: near.springDuration,
       fadeDuration: near.fadeDuration,
+      wallpaper: TinodeWallpaper.lerp(wallpaper, other.wallpaper, t),
+      bubbleShadowColor: color(bubbleShadowColor, other.bubbleShadowColor),
+      joinedBubbleRadius: switch ((
+        joinedBubbleRadius,
+        other.joinedBubbleRadius,
+      )) {
+        (final a?, final b?) => number(a, b),
+        _ => near.joinedBubbleRadius,
+      },
+      ownFailedColor: optional(ownFailedColor, other.ownFailedColor),
+      peerFailedColor: optional(peerFailedColor, other.peerFailedColor),
+      peerAccentColor: optional(peerAccentColor, other.peerAccentColor),
     );
   }
 }

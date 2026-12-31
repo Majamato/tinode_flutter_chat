@@ -126,13 +126,17 @@ class _GrowUp extends AnimatedWidget {
   );
 }
 
-/// Its box and the room the bubble's tail takes below it.
+/// Its box and the room the bubble's tail and shadow take around it.
 class _AllButBelow extends CustomClipper<Rect> {
   const _AllButBelow();
 
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(0, 0, size.width, size.height + BubbleTail.overhang);
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -BubbleTail.sideOverhang,
+    0,
+    size.width + BubbleTail.sideOverhang,
+    size.height + BubbleTail.overhang,
+  );
 
   @override
   bool shouldReclip(_AllButBelow oldClipper) => false;
