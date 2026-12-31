@@ -87,18 +87,31 @@ class Outbox extends Table {
   IntColumn get attempts => integer().withDefault(const Constant(0))();
 }
 
+/// The user's own profile, the `public` of `me`: one row at most.
+@DataClassName('OwnProfileRow')
+class OwnProfile extends Table {
+  /// Always 0.
+  IntColumn get id => integer()();
+
+  /// `Profile.toJson`.
+  TextColumn get json => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// One user's cache on one server. Message search lives in
 /// `chat_search.drift`.
 @DriftDatabase(
-  tables: [Chats, Members, TopicSyncs, Messages, Outbox],
+  tables: [Chats, Members, TopicSyncs, Messages, Outbox, OwnProfile],
   include: {'chat_search.drift'},
 )
 final class ChatDatabase extends _$ChatDatabase {
   ChatDatabase(super.e);
 
-  /// 2: [Members]. 3: message search.
+  /// 2: [Members]. 3: message search. 4: [OwnProfile].
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -112,6 +125,9 @@ final class ChatDatabase extends _$ChatDatabase {
         await m.create(messagesSearchUpdate);
         await m.create(messagesSearchDelete);
         await backfillMessageSearch();
+      }
+      if (from < 4) {
+        await m.createTable(ownProfile);
       }
     },
   );

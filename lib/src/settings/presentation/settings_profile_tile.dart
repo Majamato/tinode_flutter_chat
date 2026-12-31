@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/profile/application/profile_controller.dart';
+import 'package:tinode_flutter_chat/src/profile/presentation/own_avatar.dart';
 import 'package:tinode_flutter_chat/src/profile/presentation/profile_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/profile_avatar.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/settings_tile.dart';
 
 /// The user's photo and name at the top of the settings, opening the
-/// profile; "Profile" while it can't be read, e.g. offline. Watches the
-/// profile.
+/// profile; "Profile" while there is none to show, e.g. offline before this
+/// device ever had it. Watches the profile.
 class SettingsProfileTile extends ConsumerWidget {
   const SettingsProfileTile({super.key});
 
@@ -21,7 +21,7 @@ class SettingsProfileTile extends ConsumerWidget {
     final name = profile?.name ?? '';
     return SettingsTile(
       minHeight: 76,
-      leading: ProfileAvatar(
+      leading: OwnAvatar(
         initials: profile?.initials ?? '',
         photo: profile?.photo,
         radius: 28,

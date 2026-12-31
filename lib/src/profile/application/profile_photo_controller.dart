@@ -47,7 +47,6 @@ class ProfilePhotoController extends _$ProfilePhotoController {
       if (session == null) {
         throw const ConnectionLostException();
       }
-      final current = await ref.read(profileControllerProvider.future);
       final file = await ref.read(avatarPhotoPreparerProvider).prepare(photo);
       final upload = await session.upload(
         file.openRead,
@@ -55,7 +54,8 @@ class ProfilePhotoController extends _$ProfilePhotoController {
         filename: file.name,
         mimeType: file.mimeType,
       );
-      final updated = current.profile.copyWith(
+      final current = await ProfileController.latest(session);
+      final updated = current.copyWith(
         photo: ProfilePhoto(
           type: MyProfile.photoType(file.mimeType),
           ref: upload.ref,

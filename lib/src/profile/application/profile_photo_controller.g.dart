@@ -54,7 +54,7 @@ final class ProfilePhotoControllerProvider
 }
 
 String _$profilePhotoControllerHash() =>
-    r'8f5a2ed67b6fb26b82b3c4a0dcfd500c263afc63';
+    r'659e376d06232f3900f6f34ca4e60025a2e190cb';
 
 /// A new profile photo: picked from [AttachmentSource.gallery] or the
 /// camera, shrunk as the chat's photos, uploaded, then set in the profile by

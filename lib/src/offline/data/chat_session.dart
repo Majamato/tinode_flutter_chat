@@ -23,6 +23,11 @@ abstract interface class ChatSession implements TinodeSession {
   /// The logged-in user, known even before the server answers.
   String get userId;
 
+  /// The user's own profile as this device last had it, without asking the
+  /// server; null when it never had it. `description('me')` fetches it and
+  /// keeps it, and [updateProfile] keeps what it saved.
+  Future<Profile?> storedProfile();
+
   /// The cached chat list, without asking the server. [chatList] syncs it
   /// with the server and returns the result.
   Future<List<Subscription>> storedChatList();

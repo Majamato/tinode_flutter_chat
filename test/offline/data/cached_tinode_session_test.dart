@@ -37,6 +37,44 @@ void main() {
   List<String> requests() =>
       remote.calls.where((c) => c.startsWith('history')).toList();
 
+  group("the user's own profile", () {
+    const photo = ProfilePhoto(type: 'jpeg', ref: '/v0/file/s/me.jpg');
+
+    test('is kept as fetched, whole, and read without the server', () async {
+      expect(await session.storedProfile(), isNull);
+
+      remote.profile = Profile.fromJson({
+        'fn': 'Alice',
+        'photo': photo.toJson(),
+        'x-presence': 'hidden',
+      });
+      await session.description('me');
+      remote.dropConnection();
+
+      expect(await session.storedProfile(), remote.profile);
+    });
+
+    test('is kept as saved, unless the server refused it', () async {
+      await session.updateProfile(const Profile(name: 'Alicia'));
+      expect((await session.storedProfile())?.name, 'Alicia');
+
+      remote.failUpdateProfile = const ServerException(403, 'forbidden');
+      await expectLater(
+        session.updateProfile(const Profile(name: 'Mallory')),
+        throwsA(isA<ServerException>()),
+      );
+      expect((await session.storedProfile())?.name, 'Alicia');
+    });
+
+    test("isn't another topic's description", () async {
+      remote.descriptions[bob] = const TopicDescription(
+        public: Profile(name: 'Bob'),
+      );
+      await session.description(bob);
+      expect(await session.storedProfile(), isNull);
+    });
+  });
+
   group('chat list', () {
     test('syncs fully first, then only what changed since', () async {
       expect(await session.chatList(), hasLength(1));

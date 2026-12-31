@@ -55,7 +55,7 @@ final class PresenceVisibilityControllerProvider
 }
 
 String _$presenceVisibilityControllerHash() =>
-    r'2c1395fcb63f323b3fd095b66574f45e9e05c844';
+    r'680bb60d490b84884d9d7984712e955e0672d6c1';
 
 /// Whether others see when the user is online and was last seen: "Show my
 /// online status". Saved in the user's profile (see `PresenceVisibility`),
@@ -82,19 +82,19 @@ abstract class _$PresenceVisibilityController
 }
 
 /// Whether others see the user's presence, from their profile; null while
-/// it can't be read, e.g. offline.
+/// there is none to read, e.g. offline before this device ever had it.
 
 @ProviderFor(myPresenceShown)
 final myPresenceShownProvider = MyPresenceShownProvider._();
 
 /// Whether others see the user's presence, from their profile; null while
-/// it can't be read, e.g. offline.
+/// there is none to read, e.g. offline before this device ever had it.
 
 final class MyPresenceShownProvider
     extends $FunctionalProvider<bool?, bool?, bool?>
     with $Provider<bool?> {
   /// Whether others see the user's presence, from their profile; null while
-  /// it can't be read, e.g. offline.
+  /// there is none to read, e.g. offline before this device ever had it.
   MyPresenceShownProvider._()
     : super(
         from: null,

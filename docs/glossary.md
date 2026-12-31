@@ -323,7 +323,8 @@ and the code sets the new password. It doesn't log in. *In code:* `PasswordReset
 
 **Profile**
 What others see of the user: name, note and photo, the `public` of `me`. Edited on the profile
-screen, online only. *In code:* `MyProfile`, `ProfileController`, `ProfileScreen`.
+screen. This device keeps a copy, which shows also offline; saving needs the link. *In code:*
+`MyProfile`, `ProfileController`, `ProfileScreen`.
 *Avoid:* "card".
 
 **Change password**

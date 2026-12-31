@@ -65,6 +65,24 @@ void main() {
     expect(find.text(strings.profileSaved), findsOneWidget);
   });
 
+  testWidgets("a newer name from the server fills the field, but doesn't "
+      'replace what the user typed', (tester) async {
+    await openProfile(tester);
+
+    session
+      ..profile = const Profile(name: 'Alix')
+      ..emitStatus(const Connected());
+    await tester.pumpAndSettle();
+    expect(find.text('Alix'), findsOneWidget);
+
+    await tester.enterText(field(strings.nameField), 'Alicia');
+    session
+      ..profile = const Profile(name: 'Ali')
+      ..emitStatus(const Connected());
+    await tester.pumpAndSettle();
+    expect(find.text('Alicia'), findsOneWidget);
+  });
+
   testWidgets('a new photo from the gallery', (tester) async {
     await openProfile(tester);
     picker.next = pickedFile(

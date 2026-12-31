@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/avatar_image.dart';
+import 'package:tinode_flutter_chat/src/shared/presentation/avatar_photo_image.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/ref_photo_avatar.dart';
 
@@ -28,7 +29,7 @@ class ProfileAvatar extends StatelessWidget {
     return switch (photo) {
       AvatarImage(:final bytes?) => CircleAvatar(
         radius: radius,
-        backgroundImage: MemoryImage(bytes),
+        backgroundImage: avatarPhotoImage(MemoryImage(bytes)),
       ),
       AvatarImage(:final ref?) => RefPhotoAvatar(
         photoRef: ref,

@@ -11,8 +11,9 @@ import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_str
 import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 
 /// The photo, and the name field with its save button. The field starts
-/// from the profile as first read; it watches nothing after that. The
-/// account's actions live on the account screen.
+/// from the profile as first read, and follows a newer name from the server
+/// until the user edits it. The account's actions live on the account
+/// screen.
 class ProfileForm extends ConsumerStatefulWidget {
   const ProfileForm({super.key});
 
@@ -52,6 +53,14 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(profileControllerProvider.select((p) => p.value?.name), (
+      before,
+      now,
+    ) {
+      if (now != null && _name.text == before) {
+        _name.text = now;
+      }
+    });
     final strings = TinodeChatStrings.of(context);
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 24),

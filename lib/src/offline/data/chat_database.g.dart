@@ -1841,6 +1841,194 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   }
 }
 
+class $OwnProfileTable extends OwnProfile
+    with TableInfo<$OwnProfileTable, OwnProfileRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OwnProfileTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, json];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'own_profile';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OwnProfileRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OwnProfileRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OwnProfileRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+    );
+  }
+
+  @override
+  $OwnProfileTable createAlias(String alias) {
+    return $OwnProfileTable(attachedDatabase, alias);
+  }
+}
+
+class OwnProfileRow extends DataClass implements Insertable<OwnProfileRow> {
+  /// Always 0.
+  final int id;
+
+  /// `Profile.toJson`.
+  final String json;
+  const OwnProfileRow({required this.id, required this.json});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['json'] = Variable<String>(json);
+    return map;
+  }
+
+  OwnProfileCompanion toCompanion(bool nullToAbsent) {
+    return OwnProfileCompanion(id: Value(id), json: Value(json));
+  }
+
+  factory OwnProfileRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OwnProfileRow(
+      id: serializer.fromJson<int>(json['id']),
+      json: serializer.fromJson<String>(json['json']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'json': serializer.toJson<String>(json),
+    };
+  }
+
+  OwnProfileRow copyWith({int? id, String? json}) =>
+      OwnProfileRow(id: id ?? this.id, json: json ?? this.json);
+  OwnProfileRow copyWithCompanion(OwnProfileCompanion data) {
+    return OwnProfileRow(
+      id: data.id.present ? data.id.value : this.id,
+      json: data.json.present ? data.json.value : this.json,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwnProfileRow(')
+          ..write('id: $id, ')
+          ..write('json: $json')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, json);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OwnProfileRow &&
+          other.id == this.id &&
+          other.json == this.json);
+}
+
+class OwnProfileCompanion extends UpdateCompanion<OwnProfileRow> {
+  final Value<int> id;
+  final Value<String> json;
+  const OwnProfileCompanion({
+    this.id = const Value.absent(),
+    this.json = const Value.absent(),
+  });
+  OwnProfileCompanion.insert({
+    this.id = const Value.absent(),
+    required String json,
+  }) : json = Value(json);
+  static Insertable<OwnProfileRow> custom({
+    Expression<int>? id,
+    Expression<String>? json,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (json != null) 'json': json,
+    });
+  }
+
+  OwnProfileCompanion copyWith({Value<int>? id, Value<String>? json}) {
+    return OwnProfileCompanion(id: id ?? this.id, json: json ?? this.json);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwnProfileCompanion(')
+          ..write('id: $id, ')
+          ..write('json: $json')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$ChatDatabase extends GeneratedDatabase {
   _$ChatDatabase(QueryExecutor e) : super(e);
   $ChatDatabaseManager get managers => $ChatDatabaseManager(this);
@@ -1862,6 +2050,7 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
   late final $MembersTable members = $MembersTable(this);
   late final $TopicSyncsTable topicSyncs = $TopicSyncsTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
+  late final $OwnProfileTable ownProfile = $OwnProfileTable(this);
   late final Index messagesClientId = Index(
     'messages_client_id',
     'CREATE INDEX messages_client_id ON messages (topic, client_id)',
@@ -1888,6 +2077,7 @@ abstract class _$ChatDatabase extends GeneratedDatabase {
     members,
     topicSyncs,
     outbox,
+    ownProfile,
     messagesClientId,
   ];
   @override
@@ -2947,6 +3137,129 @@ typedef $$OutboxTableProcessedTableManager =
       OutboxRow,
       PrefetchHooks Function()
     >;
+typedef $$OwnProfileTableCreateCompanionBuilder =
+    OwnProfileCompanion Function({Value<int> id, required String json});
+typedef $$OwnProfileTableUpdateCompanionBuilder =
+    OwnProfileCompanion Function({Value<int> id, Value<String> json});
+
+class $$OwnProfileTableFilterComposer
+    extends Composer<_$ChatDatabase, $OwnProfileTable> {
+  $$OwnProfileTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OwnProfileTableOrderingComposer
+    extends Composer<_$ChatDatabase, $OwnProfileTable> {
+  $$OwnProfileTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OwnProfileTableAnnotationComposer
+    extends Composer<_$ChatDatabase, $OwnProfileTable> {
+  $$OwnProfileTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+}
+
+class $$OwnProfileTableTableManager
+    extends
+        RootTableManager<
+          _$ChatDatabase,
+          $OwnProfileTable,
+          OwnProfileRow,
+          $$OwnProfileTableFilterComposer,
+          $$OwnProfileTableOrderingComposer,
+          $$OwnProfileTableAnnotationComposer,
+          $$OwnProfileTableCreateCompanionBuilder,
+          $$OwnProfileTableUpdateCompanionBuilder,
+          (
+            OwnProfileRow,
+            BaseReferences<_$ChatDatabase, $OwnProfileTable, OwnProfileRow>,
+          ),
+          OwnProfileRow,
+          PrefetchHooks Function()
+        > {
+  $$OwnProfileTableTableManager(_$ChatDatabase db, $OwnProfileTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OwnProfileTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OwnProfileTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OwnProfileTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> json = const Value.absent(),
+              }) => OwnProfileCompanion(id: id, json: json),
+          createCompanionCallback:
+              ({Value<int> id = const Value.absent(), required String json}) =>
+                  OwnProfileCompanion.insert(id: id, json: json),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OwnProfileTableProcessedTableManager =
+    ProcessedTableManager<
+      _$ChatDatabase,
+      $OwnProfileTable,
+      OwnProfileRow,
+      $$OwnProfileTableFilterComposer,
+      $$OwnProfileTableOrderingComposer,
+      $$OwnProfileTableAnnotationComposer,
+      $$OwnProfileTableCreateCompanionBuilder,
+      $$OwnProfileTableUpdateCompanionBuilder,
+      (
+        OwnProfileRow,
+        BaseReferences<_$ChatDatabase, $OwnProfileTable, OwnProfileRow>,
+      ),
+      OwnProfileRow,
+      PrefetchHooks Function()
+    >;
 
 class $ChatDatabaseManager {
   final _$ChatDatabase _db;
@@ -2963,4 +3276,6 @@ class $ChatDatabaseManager {
       $$TopicSyncsTableTableManager(_db, _db.topicSyncs);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
+  $$OwnProfileTableTableManager get ownProfile =>
+      $$OwnProfileTableTableManager(_db, _db.ownProfile);
 }

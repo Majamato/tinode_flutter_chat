@@ -1,5 +1,6 @@
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_database.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
 import 'package:tinode_flutter_chat/src/search/domain/message_match.dart';
@@ -15,11 +16,11 @@ void main() {
 
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  for (final from in [1, 2]) {
+  for (final from in [1, 2, 3]) {
     test('v$from upgrades to the current schema', () async {
       final db = ChatDatabase(await verifier.startAt(from));
       addTearDown(db.close);
-      await verifier.migrateAndValidate(db, 3);
+      await verifier.migrateAndValidate(db, 4);
     });
   }
 
@@ -48,6 +49,22 @@ void main() {
     );
     await store.putMember(friends, member(bob, name: 'Bob'));
     expect((await store.members(friends)).single.public?.name, 'Bob');
+  });
+
+  test('a v3 cache keeps its chats and gains the profile', () async {
+    final schema = await verifier.schemaAt(3);
+    schema.rawDatabase.execute(
+      'INSERT INTO chats (topic, json) VALUES (?, ?)',
+      [bob, '{"topic":"$bob","seq":3}'],
+    );
+
+    final store = ChatStore(ChatDatabase(schema.newConnection()));
+    addTearDown(store.close);
+    expect((await store.chat(bob))?.lastSeq, 3);
+    expect(await store.ownProfile(), isNull);
+    await store.putOwnProfile(const Profile(name: 'Alice'));
+    await store.putOwnProfile(const Profile(name: 'Alicia'));
+    expect((await store.ownProfile())?.name, 'Alicia');
   });
 
   test('a v2 cache makes its stored messages searchable', () async {

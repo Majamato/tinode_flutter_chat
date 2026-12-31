@@ -7,10 +7,10 @@ import 'package:tinode_flutter_chat/src/attachments/domain/picked_file.dart';
 import 'package:tinode_flutter_chat/src/attachments/presentation/attach_sheet.dart';
 import 'package:tinode_flutter_chat/src/profile/application/profile_controller.dart';
 import 'package:tinode_flutter_chat/src/profile/application/profile_photo_controller.dart';
+import 'package:tinode_flutter_chat/src/profile/presentation/own_avatar.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/chat_sheet.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/profile_avatar.dart';
 
 /// The user's avatar with a button that picks a new photo, from the
 /// gallery or, where the device has one, the camera. Watches the profile's
@@ -44,7 +44,7 @@ class ProfilePhotoButton extends ConsumerWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        ProfileAvatar(initials: initials, photo: photo, radius: 48),
+        OwnAvatar(initials: initials, photo: photo, radius: 48),
         if (busy) const CircularProgressIndicator(),
         Positioned(
           right: 0,

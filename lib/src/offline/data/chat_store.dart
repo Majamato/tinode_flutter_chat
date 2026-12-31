@@ -38,6 +38,23 @@ final class ChatStore {
     }
   }
 
+  // The user's own profile.
+
+  /// The user's profile as last kept; null before the first time.
+  Future<Profile?> ownProfile() async {
+    final row = await _db.select(_db.ownProfile).getSingleOrNull();
+    return row == null ? null : Profile.tryParse(jsonDecode(row.json));
+  }
+
+  Future<void> putOwnProfile(Profile profile) => _db
+      .into(_db.ownProfile)
+      .insertOnConflictUpdate(
+        OwnProfileCompanion.insert(
+          id: const Value(0),
+          json: jsonEncode(profile.toJson()),
+        ),
+      );
+
   // Chat list.
 
   Future<List<Subscription>> chats() async => [

@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tinode_flutter_chat/src/calls/application/call_controller.dart';
 import 'package:tinode_flutter_chat/src/calls/presentation/call_video_view.dart';
 import 'package:tinode_flutter_chat/src/profile/application/profile_controller.dart';
+import 'package:tinode_flutter_chat/src/profile/presentation/own_avatar.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/profile_avatar.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
 /// The user's own camera in a video call, as a 108 × 152 tile with a
@@ -186,7 +186,7 @@ class _CallLocalPreviewState extends ConsumerState<CallLocalPreview>
           (_, false) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const _OwnAvatar(),
+              const _CallOwnAvatar(),
               const SizedBox(height: 8),
               Text(
                 strings.cameraOff,
@@ -217,15 +217,13 @@ class _CallLocalPreviewState extends ConsumerState<CallLocalPreview>
 
 /// The user's own avatar, 48 px, white initials on the palette's primary.
 /// Watches the user's photo and initials.
-class _OwnAvatar extends ConsumerWidget {
-  const _OwnAvatar();
+class _CallOwnAvatar extends ConsumerWidget {
+  const _CallOwnAvatar();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (photo, initials) = ref.watch(
-      profileControllerProvider.select(
-        (s) => (s.value?.photo, s.value?.initials ?? ''),
-      ),
+      knownProfileProvider.select((p) => (p?.photo, p?.initials ?? '')),
     );
     final theme = Theme.of(context);
     final chat = TinodeChatTheme.of(context);
@@ -236,7 +234,7 @@ class _OwnAvatar extends ConsumerWidget {
           onPrimaryContainer: chat.onCallColor,
         ),
       ),
-      child: ProfileAvatar(initials: initials, photo: photo, radius: 24),
+      child: OwnAvatar(initials: initials, photo: photo, radius: 24),
     );
   }
 }

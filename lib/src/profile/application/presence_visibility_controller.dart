@@ -27,8 +27,8 @@ class PresenceVisibilityController extends _$PresenceVisibilityController {
       if (session == null) {
         throw const ConnectionLostException();
       }
-      final current = await ref.read(profileControllerProvider.future);
-      final updated = current.profile.withPresenceHidden(hidden: !shown);
+      final current = await ProfileController.latest(session);
+      final updated = current.withPresenceHidden(hidden: !shown);
       await session.updateProfile(updated);
       if (ref.mounted) {
         ref.read(profileControllerProvider.notifier).saved(updated);
@@ -42,7 +42,7 @@ class PresenceVisibilityController extends _$PresenceVisibilityController {
 }
 
 /// Whether others see the user's presence, from their profile; null while
-/// it can't be read, e.g. offline.
+/// there is none to read, e.g. offline before this device ever had it.
 @riverpod
 bool? myPresenceShown(Ref ref) => ref.watch(
   profileControllerProvider.select(

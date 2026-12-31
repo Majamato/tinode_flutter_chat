@@ -24,9 +24,9 @@ class ProfileSaveController extends _$ProfileSaveController {
       if (session == null) {
         throw const ConnectionLostException();
       }
-      final current = await ref.read(profileControllerProvider.future);
+      final current = await ProfileController.latest(session);
       // The rest of the profile, the note included, stays as it is.
-      final updated = current.profile.copyWith(name: name.trim());
+      final updated = current.copyWith(name: name.trim());
       await session.updateProfile(updated);
       if (ref.mounted) {
         ref.read(profileControllerProvider.notifier).saved(updated);

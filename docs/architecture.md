@@ -53,7 +53,7 @@ lib/
     offline/                      the cache, the call log, catching up, the outbox and pruning
       domain/                     SeqRanges, OutgoingMessage, outbox events, merge and retry rules,
                                   CallPage and CallKey, TinodeCacheLimits (public)
-      data/                       ChatDatabase (drift, v3; message search in chat_search.drift),
+      data/                       ChatDatabase (drift, v4; message search in chat_search.drift),
                                   ChatStore, CallLogDatabase (drift, v2), CallLog,
                                   ChatStoreOpener, ChatSession, CachedTinodeSession
       application/                chatStoreOpener, tinodeCacheLimits
@@ -860,8 +860,14 @@ remove button for those the user may remove (`A`, not the owner, not themselves)
 (for everyone) and "Leave group" for other members. `ChatActionsController(topic)` runs them,
 online only, and drops the chat from the list; the screen then goes back to the list.
 
-**Profile** (`ProfileScreen`, from the chat list's menu): read from `me` online only
-(`ProfileController`). Name and note are saved with `Profile.copyWith`, so other theCard fields
+**Profile** (`ProfileScreen`, from the chat list's menu or the settings): `ProfileController` shows
+this device's copy at once (`storedProfile`, one row in the chat cache), also offline, and checks `me`
+each time the settings or the profile show, and on a connect while they do; hidden, it asks nothing
+(`onCancel`, `onResume`). A change shows once its photo has downloaded, and `OwnAvatar` keeps the old
+photo until the new one is decoded. A save starts from `ProfileController.latest`, the server's, never
+from the copy, which would undo another device's change. With the tab bar, `SettingsProfileWarmUp`
+reads the copy (`SavedProfileController`) and decodes its photo before the settings open, without the
+server. A call's own avatar uses the copy too (`knownProfile`), and asks only when there is none. Name and note are saved with `Profile.copyWith`, so other theCard fields
 survive; a new photo is picked like an attachment, made a JPEG within `TinodeAttachmentLimits`
 (`AvatarPhotoPreparer`, also for a new group's photo, as the picker leaves a PNG as it is on iOS), checked against
 the server's limit, uploaded, and set by ref. It also offers the
@@ -896,7 +902,8 @@ and
 | An image fails to download, e.g. offline | A retry button in its space; it loads again on connect |
 | A file fails to download, or nothing opens it | "Could not be downloaded" in its bubble, or a notice |
 | Sign-up, a password change or a reset fails | Text under the form, which stays |
-| The profile fails to load, e.g. offline | `ErrorRetryView` in place of the profile |
+| The profile fails to load and this device has no copy, e.g. offline | `ErrorRetryView` in place of the profile, until the next check |
+| The profile can't be read again | Logged; the copy stays |
 | Saving the profile or its photo fails | Text under the profile's fields |
 | Deleting the account, deleting or leaving a chat, or removing a member fails | Notice; nothing changes |
 | An open direct chat is deleted (`pres gone`) | "No longer available" in place of the messages, no composer |

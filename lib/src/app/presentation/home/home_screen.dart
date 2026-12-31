@@ -5,6 +5,7 @@ import 'package:tinode_flutter_chat/src/app/presentation/home/home_tab_bar.dart'
 import 'package:tinode_flutter_chat/src/calls/presentation/history/calls_screen.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_list_screen.dart';
 import 'package:tinode_flutter_chat/src/session/application/session_inputs.dart';
+import 'package:tinode_flutter_chat/src/settings/presentation/settings_profile_warm_up.dart';
 import 'package:tinode_flutter_chat/src/settings/presentation/settings_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_below.dart';
 
@@ -52,6 +53,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           child: Stack(
             children: [
+              if (_tabs.contains(HomeTab.settings))
+                const SettingsProfileWarmUp(),
               Positioned.fill(
                 child: MediaQuery(
                   data: media.copyWith(

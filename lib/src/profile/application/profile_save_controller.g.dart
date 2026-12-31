@@ -48,7 +48,7 @@ final class ProfileSaveControllerProvider
 }
 
 String _$profileSaveControllerHash() =>
-    r'c0946349252c651bd300c03846e2d29c30bbdbca';
+    r'4baa1e1561f5f6cd4615ec084bbdcd6edc330c92';
 
 /// Saving the profile's name: loading while it runs, an error
 /// when it failed. Only the save button and the error text watch it.

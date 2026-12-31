@@ -435,13 +435,33 @@ final class CachedTinodeSession implements ChatSession {
   @override
   Future<TopicDescription?> description(String topic) async {
     final description = await _remote.description(topic);
+    if (topic == 'me' && description != null) {
+      _keepProfile(description.public ?? const Profile());
+    }
     return description == null || keepsPresence
         ? description
         : descriptionWithoutPresence(description);
   }
 
   @override
-  Future<void> updateProfile(Profile public) => _remote.updateProfile(public);
+  Future<void> updateProfile(Profile public) async {
+    await _remote.updateProfile(public);
+    _keepProfile(public);
+  }
+
+  void _keepProfile(Profile profile) {
+    if (!_closed) {
+      unawaited(_write(() => _store.putOwnProfile(profile)));
+    }
+  }
+
+  /// Null too when it can't be read: the server has it.
+  @override
+  Future<Profile?> storedProfile() =>
+      _quietly<Profile?>('Could not read the cached profile', () async {
+        await _writes;
+        return _store.ownProfile();
+      });
 
   @override
   Future<PublishResult> publish(

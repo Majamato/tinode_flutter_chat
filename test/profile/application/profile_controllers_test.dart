@@ -49,7 +49,7 @@ void main() {
     expect(session.calls, contains('description me'));
   });
 
-  test('offline the profile fails with a lost connection', () async {
+  test('without a session it fails with a lost connection', () async {
     session.dropConnection();
     container.invalidate(profileControllerProvider);
     await expectLater(
@@ -76,6 +76,23 @@ void main() {
       expect(container.read(profileControllerProvider).value?.name, 'Alicia');
     },
   );
+
+  test('a save starts from the profile the server has now', () async {
+    await container.read(profileControllerProvider.future);
+    await settle();
+    // Another device changed the photo and the note meanwhile.
+    const photo = ProfilePhoto(type: 'jpeg', ref: '/v0/file/s/new.jpg');
+    session.profile = const Profile(name: 'Alice', note: 'New', photo: photo);
+
+    await container
+        .read(profileSaveControllerProvider.notifier)
+        .save(name: 'Alicia');
+
+    expect(
+      session.profile,
+      const Profile(name: 'Alicia', note: 'New', photo: photo),
+    );
+  });
 
   test('a refused save shows why', () async {
     await container.read(profileControllerProvider.future);

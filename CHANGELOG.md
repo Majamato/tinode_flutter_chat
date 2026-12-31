@@ -1,5 +1,15 @@
 ## Unreleased
 
+- **The user's own name and photo show at once** in the settings and the profile, also offline: they are kept in the
+  chat cache, whose database goes to version 4. The server is asked only when the settings or the profile show, each
+  time, and on a connect while they do. A change shows once its new photo has downloaded, with the old one until then.
+- **Fix:** settings opened before the app had connected showed no name or photo until the profile was opened and
+  retried, or the app restarted.
+- Saving the name, the photo or "Show my online status" starts from the profile as the server has it then, so it
+  can't undo what another device changed meanwhile.
+- Avatars decode their photo at 640 px at most, instead of up to 2048: less memory, and a shorter wait.
+- With the tab bar, the user's photo is read and decoded before the settings open, so it's there in their first frame.
+  Only what the device has: this asks the server nothing.
 - **Fix:** a large PNG, such as a 16-bit screenshot, could not be set as a profile photo from an iPhone: the image
   picker leaves a PNG as it is there, and it went up over the server's limit. The photos of profiles and new groups
   now become JPEGs within `TinodeAttachmentLimits`, as the chat's do, without the original's location. A PNG loses
