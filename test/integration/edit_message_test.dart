@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_preview_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/send_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/chat_summary.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
 
 import 'group_chat_test.dart' show eventually, loginAs;
@@ -64,5 +67,51 @@ void main() {
     await device.attach(group);
     expect(await device.history(group, limit: 32), isEmpty);
     await device.detach(group);
+  });
+
+  test("an edit never counts as unread in bob's chat list", () async {
+    final (alice, aliceId) = await loginAs('alice');
+    final (bob, bobId) = await loginAs('bob');
+    bob
+      ..listen(chatListControllerProvider, (_, _) {})
+      ..listen(chatPreviewControllerProvider, (_, _) {});
+    String? preview() => bob.read(chatPreviewControllerProvider)[aliceId]?.text;
+
+    // The server announces nothing sent in the moment Bob connects.
+    await eventually(
+      "bob's list",
+      () => bob.read(chatSummaryProvider(aliceId)) != null,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    alice
+      ..listen(chatControllerProvider(bobId), (_, _) {})
+      ..listen(sendControllerProvider(bobId), (_, _) {});
+    final send = alice.read(sendControllerProvider(bobId).notifier);
+    final text = 'edit ${DateTime.now().microsecondsSinceEpoch}';
+    await send.send(text);
+    await eventually("alice's message in bob's list", () => preview() == text);
+    ChatSummary chat() => bob.read(chatSummaryProvider(aliceId))!;
+    await eventually('it counts', () => chat().unread > 0);
+
+    // Bob reads it, and is back in the list.
+    final open = bob.listen(chatControllerProvider(aliceId), (_, _) {});
+    await eventually('read', () => !chat().hasNews);
+    open.close();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    final shown = <int>{};
+    bob.listen(
+      chatListControllerProvider,
+      (_, list) => shown.add(list.byTopic[aliceId]!.unread),
+    );
+    final before = chat().lastSeq;
+    final seq = alice.read(chatControllerProvider(bobId)).seqs.last;
+    await send.edit(seq, '$text!');
+    await eventually('the edit', () => preview() == '$text!');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(chat().lastSeq, before + 1);
+    expect(shown, {0});
   });
 }

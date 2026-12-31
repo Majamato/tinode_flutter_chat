@@ -59,7 +59,7 @@ final class ReadChatsProvider
   }
 }
 
-String _$readChatsHash() => r'bb18bcc85cbda76be17a5ba9e4b25e4826074f57';
+String _$readChatsHash() => r'28d6bf94fdc3091415f2710e6fd5644a04e035cd';
 
 /// The chats that have nothing new any more, for the host to take back their
 /// notifications (`TinodeChat.onChatRead`): opened here, read on another

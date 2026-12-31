@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/tinode_flutter_chat.dart';
 
 import '../../support/fake_tinode_session.dart';
@@ -31,6 +32,7 @@ void main() {
     );
     // The first unread message brings the badge.
     session.emitPresence(news(3));
+    await tester.pump(unreadCheckTimeout);
     await tester.pump();
     expect(find.text('1'), findsOneWidget);
 
@@ -40,6 +42,7 @@ void main() {
     addTearDown(() => debugOnRebuildDirtyWidget = null);
 
     session.emitPresence(news(4));
+    await tester.pump(unreadCheckTimeout);
     await tester.pump();
 
     expect(

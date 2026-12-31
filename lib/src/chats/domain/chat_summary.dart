@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/avatar_image.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/initials.dart';
@@ -15,6 +17,7 @@ final class ChatSummary with ValueObject {
     this.lastSeq = 0,
     this.read = 0,
     this.uncountedSeqs = const {},
+    this.uncheckedFrom,
     this.canWrite = true,
     this.canDeleteForEveryone = false,
     this.isOwner = false,
@@ -73,9 +76,13 @@ final class ChatSummary with ValueObject {
   final int read;
 
   /// The seqs known to be no unread message (see `uncountedBy`): they use
-  /// up a seq, so [unread] leaves them out. A `pres msg` doesn't tell: one
-  /// counts until the cache has it.
+  /// up a seq, so [unread] leaves them out.
   final Set<int> uncountedSeqs;
+
+  /// From this seq on, the server announced messages without saying whether
+  /// they count, and the cache doesn't have them yet: [unread] waits for
+  /// them. Null when there is nothing to wait for.
+  final int? uncheckedFrom;
 
   /// False for channel followers, who can only read.
   final bool canWrite;
@@ -127,10 +134,19 @@ final class ChatSummary with ValueObject {
   /// them opens it.
   bool get isListed => kind != TopicKind.direct || lastSeq > 0 || hasUnsent;
 
-  int get unread => lastSeq > read
-      ? lastSeq -
+  /// How many unread messages to show, without those from [uncheckedFrom] on.
+  int get unread => _unreadUpTo(switch (uncheckedFrom) {
+    final from? => min(from - 1, lastSeq),
+    null => lastSeq,
+  });
+
+  /// Something may be unread, also from [uncheckedFrom] on.
+  bool get hasNews => _unreadUpTo(lastSeq) > 0;
+
+  int _unreadUpTo(int last) => last > read
+      ? last -
             read -
-            uncountedSeqs.where((seq) => seq > read && seq <= lastSeq).length
+            uncountedSeqs.where((seq) => seq > read && seq <= last).length
       : 0;
 
   /// Up to two letters for the avatar; see [initialsOf].
@@ -148,6 +164,9 @@ final class ChatSummary with ValueObject {
 
   /// [seqs] are no unread messages; see [uncountedSeqs].
   ChatSummary withUncounted(Set<int> seqs) => _copy(uncountedSeqs: seqs);
+
+  /// See [uncheckedFrom].
+  ChatSummary withUncheckedFrom(int? seq) => _copy(uncheckedFrom: () => seq);
 
   /// The user is no longer in the group; see [isFormer].
   ChatSummary asFormer() => ChatSummary(
@@ -192,6 +211,7 @@ final class ChatSummary with ValueObject {
     DateTime? lastMessageAt,
     int? read,
     Set<int>? uncountedSeqs,
+    int? Function()? uncheckedFrom,
     bool? online,
     DateTime? lastSeen,
     bool? hasUnsent,
@@ -204,6 +224,7 @@ final class ChatSummary with ValueObject {
     lastSeq: lastSeq ?? this.lastSeq,
     read: read ?? this.read,
     uncountedSeqs: uncountedSeqs ?? this.uncountedSeqs,
+    uncheckedFrom: uncheckedFrom == null ? this.uncheckedFrom : uncheckedFrom(),
     canWrite: canWrite,
     canDeleteForEveryone: canDeleteForEveryone,
     isOwner: isOwner,
@@ -226,6 +247,7 @@ final class ChatSummary with ValueObject {
     lastSeq,
     read,
     uncountedSeqs,
+    uncheckedFrom,
     canWrite,
     canDeleteForEveryone,
     isOwner,

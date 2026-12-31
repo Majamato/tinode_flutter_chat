@@ -7,6 +7,7 @@ import 'package:tinode_flutter_chat/src/chats/domain/chat_list_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_summary.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/latest_message.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/uncounted_seqs.dart';
 import 'package:tinode_flutter_chat/src/session/application/active_session.dart';
@@ -14,6 +15,10 @@ import 'package:tinode_flutter_chat/src/shared/application/build_lifetime.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/chat_failure.dart';
 
 part 'chat_list_controller.g.dart';
+
+/// How long a chat's unread count waits for the messages the server only
+/// announced: the session fetches them after a second.
+const unreadCheckTimeout = Duration(seconds: 3);
 
 /// The chat list of the logged-in user: shown from the cache first, then
 /// synced with the server, kept current from `me` presence and from the
@@ -36,8 +41,10 @@ part 'chat_list_controller.g.dart';
 ///
 /// A chat's unread count leaves out what isn't an unread message (see
 /// `uncountedBy`), such as how a call ended, or a call that was answered
-/// or declined: as they arrive live, and for those that came as `pres
-/// msg`, which doesn't tell, once the cache has them.
+/// or declined, or an edit. A `pres msg` and a sync tell only the new last
+/// seq, so the count waits until the cache has the messages, or
+/// [unreadCheckTimeout] is over: an edit would show as an unread message
+/// for a moment.
 ///
 /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
 /// for one whose first message still waits in the outbox.
@@ -61,6 +68,10 @@ class ChatListController extends _$ChatListController {
   /// apart likewise.
   final _unsent = <String>{};
 
+  /// Each chat's `ChatSummary.uncheckedFrom`, kept apart likewise.
+  final _uncheckedFrom = <String, int>{};
+  final _checkTimers = <String, Timer>{};
+
   /// The chats to read [_uncounted] of again.
   final _changed = <String>{};
 
@@ -78,19 +89,15 @@ class ChatListController extends _$ChatListController {
     _uncounted = {};
     _unsent.clear();
     _changed.clear();
+    _uncheckedFrom.clear();
     final subscriptions = [
       session.presence
           .where((p) => p.topic == 'me')
           .listen((p) => _onPresence(session, p, me: me)),
       session.messages.listen((m) => _onMessage(session, m, me: me)),
-      session.storedChanges.listen((topic) {
-        if (_changed.isEmpty) {
-          scheduleMicrotask(
-            () => unawaited(_reloadUncounted(session, lifetime)),
-          );
-        }
-        _changed.add(topic);
-      }),
+      session.storedChanges.listen(
+        (topic) => _queueUncounted(session, topic, lifetime),
+      ),
       session.outbox.listen((event) => _onOutbox(session, event, lifetime)),
       session.endedChats.listen(
         (end) => switch (end.kept) {
@@ -107,6 +114,10 @@ class ChatListController extends _$ChatListController {
       for (final s in subscriptions) {
         unawaited(s.cancel());
       }
+      for (final timer in _checkTimers.values) {
+        timer.cancel();
+      }
+      _checkTimers.clear();
     });
     unawaited(_load(session, lifetime));
     return const ChatListState.loading();
@@ -190,6 +201,9 @@ class ChatListController extends _$ChatListController {
       }
       final chats = await session.chatList();
       if (lifetime.isActive) {
+        for (final chat in chats) {
+          _awaitCheck(session, chat.topic!, chat.lastSeq, lifetime);
+        }
         state = state.loaded(chats.map(_summary));
       }
     } on Object catch (e) {
@@ -223,6 +237,9 @@ class ChatListController extends _$ChatListController {
   /// shown. Last seen never moves back: the description may have told more.
   /// A chat that came to its end has none.
   void _put(Subscription chat) {
+    if (_session case final session?) {
+      _awaitCheck(session, chat.topic!, chat.lastSeq, _lifetime);
+    }
     final fresh = _summary(chat);
     state = state.put(switch (state.byTopic[fresh.topic]?.lastSeen) {
       final seen? when !fresh.isFormer => fresh.withLastSeen(seen),
@@ -232,6 +249,7 @@ class ChatListController extends _$ChatListController {
 
   ChatSummary _summary(Subscription chat) => ChatSummary.fromSubscription(chat)
       .withUncounted(_uncounted[chat.topic] ?? const {})
+      .withUncheckedFrom(_uncheckedFrom[chat.topic])
       .withUnsent(unsent: _unsent.contains(chat.topic));
 
   /// Keeps `ChatSummary.hasUnsent`, as far as it decides whether a chat
@@ -267,6 +285,47 @@ class ChatListController extends _$ChatListController {
     }
   }
 
+  /// The server announced messages up to [lastSeq] in [topic]: the unread
+  /// count waits until the cache tells which of them count. A chat the list
+  /// doesn't show yet doesn't wait.
+  void _awaitCheck(
+    ChatSession session,
+    String topic,
+    int lastSeq,
+    BuildLifetime lifetime,
+  ) {
+    final shown = state.byTopic[topic];
+    if (shown == null ||
+        lastSeq <= shown.lastSeq ||
+        _uncheckedFrom.containsKey(topic)) {
+      return;
+    }
+    final from = _uncheckedFrom[topic] = shown.lastSeq + 1;
+    state = state.update(topic, (chat) => chat.withUncheckedFrom(from));
+    _checkTimers[topic] = Timer(unreadCheckTimeout, () {
+      _checked(topic);
+      state = state.update(topic, (chat) => chat.withUncheckedFrom(null));
+    });
+    // A push may have brought them already.
+    _queueUncounted(session, topic, lifetime);
+  }
+
+  void _checked(String topic) {
+    _uncheckedFrom.remove(topic);
+    _checkTimers.remove(topic)?.cancel();
+  }
+
+  void _queueUncounted(
+    ChatSession session,
+    String topic,
+    BuildLifetime lifetime,
+  ) {
+    if (_changed.isEmpty) {
+      scheduleMicrotask(() => unawaited(_reloadUncounted(session, lifetime)));
+    }
+    _changed.add(topic);
+  }
+
   Future<void> _reloadUncounted(
     ChatSession session,
     BuildLifetime lifetime,
@@ -278,8 +337,17 @@ class ChatListController extends _$ChatListController {
         for (final topic in topics)
           ...await session.storedUncountedSeqs(topic: topic),
       };
+      final latest = <String, LatestMessage>{
+        for (final topic in topics)
+          if (_uncheckedFrom.containsKey(topic))
+            ...await session.storedLatestMessages(topic: topic),
+      };
       if (lifetime.isActive) {
         for (final topic in topics) {
+          final lastSeq = state.byTopic[topic]?.lastSeq ?? 0;
+          if (latest[topic] case final end? when end.newestSeq >= lastSeq) {
+            _checked(topic);
+          }
           _setUncounted(topic, updates[topic] ?? const {});
         }
       }
@@ -290,7 +358,11 @@ class ChatListController extends _$ChatListController {
 
   void _setUncounted(String topic, Set<int> seqs) {
     _uncounted[topic] = seqs;
-    state = state.update(topic, (chat) => chat.withUncounted(seqs));
+    state = state.update(
+      topic,
+      (chat) =>
+          chat.withUncounted(seqs).withUncheckedFrom(_uncheckedFrom[topic]),
+    );
   }
 
   void _onPresence(
@@ -309,6 +381,9 @@ class ChatListController extends _$ChatListController {
         // the user to it (`acs`, which carries no seq).
         unawaited(_fetchChat(session, topic, _lifetime));
       case (PresenceEvent.message, final seq?):
+        if (presence.actor != me) {
+          _awaitCheck(session, topic, seq, _lifetime);
+        }
         state = state.update(topic, (chat) {
           final updated = chat.withMessage(seq, DateTime.now());
           // Sent by the user from another device.

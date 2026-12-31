@@ -9,22 +9,28 @@ part of 'message_deletion.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Whether the user can delete message [seq] for everyone: they may in this
-/// chat, and the message isn't too old for the server. False until the
-/// server has said its limit. Turns false by itself when the time is up.
+/// chat, and the message isn't too old for the server. In a direct chat only
+/// their own: the server lets both users delete any message there. In a
+/// group, who may (its owner) moderates it. False until the server has said
+/// its limit. Turns false by itself when the time is up.
 
 @ProviderFor(canDeleteForEveryone)
 final canDeleteForEveryoneProvider = CanDeleteForEveryoneFamily._();
 
 /// Whether the user can delete message [seq] for everyone: they may in this
-/// chat, and the message isn't too old for the server. False until the
-/// server has said its limit. Turns false by itself when the time is up.
+/// chat, and the message isn't too old for the server. In a direct chat only
+/// their own: the server lets both users delete any message there. In a
+/// group, who may (its owner) moderates it. False until the server has said
+/// its limit. Turns false by itself when the time is up.
 
 final class CanDeleteForEveryoneProvider
     extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
   /// Whether the user can delete message [seq] for everyone: they may in this
-  /// chat, and the message isn't too old for the server. False until the
-  /// server has said its limit. Turns false by itself when the time is up.
+  /// chat, and the message isn't too old for the server. In a direct chat only
+  /// their own: the server lets both users delete any message there. In a
+  /// group, who may (its owner) moderates it. False until the server has said
+  /// its limit. Turns false by itself when the time is up.
   CanDeleteForEveryoneProvider._({
     required CanDeleteForEveryoneFamily super.from,
     required (String, int) super.argument,
@@ -77,11 +83,13 @@ final class CanDeleteForEveryoneProvider
 }
 
 String _$canDeleteForEveryoneHash() =>
-    r'ef7593b07481a33dfbed5bb47889b881e34d8451';
+    r'ba3d9086e3e2b437b0c66f1f092b6d4050e33654';
 
 /// Whether the user can delete message [seq] for everyone: they may in this
-/// chat, and the message isn't too old for the server. False until the
-/// server has said its limit. Turns false by itself when the time is up.
+/// chat, and the message isn't too old for the server. In a direct chat only
+/// their own: the server lets both users delete any message there. In a
+/// group, who may (its owner) moderates it. False until the server has said
+/// its limit. Turns false by itself when the time is up.
 
 final class CanDeleteForEveryoneFamily extends $Family
     with $FunctionalFamilyOverride<bool, (String, int)> {
@@ -95,8 +103,10 @@ final class CanDeleteForEveryoneFamily extends $Family
       );
 
   /// Whether the user can delete message [seq] for everyone: they may in this
-  /// chat, and the message isn't too old for the server. False until the
-  /// server has said its limit. Turns false by itself when the time is up.
+  /// chat, and the message isn't too old for the server. In a direct chat only
+  /// their own: the server lets both users delete any message there. In a
+  /// group, who may (its owner) moderates it. False until the server has said
+  /// its limit. Turns false by itself when the time is up.
 
   CanDeleteForEveryoneProvider call(String topic, int seq) =>
       CanDeleteForEveryoneProvider._(argument: (topic, seq), from: this);

@@ -219,11 +219,11 @@ void main() {
     session.chats[0] = chat(bob, name: 'Bob', lastSeq: 3, lastMessageAt: at(3));
     container.read(chatListControllerProvider.notifier).refresh();
     await settle();
-    expect(container.read(chatSummaryProvider(bob))?.unread, 3);
+    expect(container.read(chatSummaryProvider(bob))?.hasNews, isTrue);
 
     await relay(push({'what': 'read', 'topic': bob, 'seq': '3'}));
 
-    expect(container.read(chatSummaryProvider(bob))?.unread, 0);
+    expect(container.read(chatSummaryProvider(bob))?.hasNews, isFalse);
     expect(session.calls, isNot(contains(startsWith('markRead'))));
   });
 

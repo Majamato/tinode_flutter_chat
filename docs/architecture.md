@@ -491,7 +491,10 @@ cache. `CachedTinodeSession` decorates the server session:
 3. After a reconnect the list syncs again: presence sent while the link was down is never
    replayed.
 4. `unread = lastSeq − read`, less what the cache shows isn't an unread message: updates of calls,
-   and seqs that were deleted. Order is by `lastMessageAt`, newest first. A direct chat with no
+   edits, and seqs that were deleted. `pres msg` and a sync tell only a seq, so the count of a chat
+   the list already shows waits until the cache has the messages (`ChatSummary.uncheckedFrom`), or
+   for `unreadCheckTimeout` (3 s) at most: an edit would flash as one unread message. The chat moves
+   up at once, and `hasNews` doesn't wait. Order is by `lastMessageAt`, newest first. A direct chat with no
    message isn't shown (`ChatSummary.isListed`): the server makes one for both as soon as someone
    opens it. It stays in `byTopic`, so its first message, also one in the outbox, shows it.
 5. Presence is live only: the cache keeps no `online`, so the cached list shows everyone offline.
@@ -885,7 +888,10 @@ given by ref through `RefPhotoAvatar`, which watches `attachmentFile` too.
 
 **Deleting** (`ChatController.delete`): a long press on a message offers "Delete for me", and
 "Delete for everyone" where the user has `D` and the message is young enough
-(`canDeleteForEveryoneProvider`). The server's `hi` tells the limit as `msgDelAge` (its config's
+(`canDeleteForEveryoneProvider`). In a direct chat only on the user's own messages: the server gives
+`D` there to both users, for any message, and has no setting for only one's own, so this is the
+app's rule alone and another client can break it. In a group, who has `D` (the owner) can delete
+anyone's, to moderate it. The server's `hi` tells the limit as `msgDelAge` (its config's
 `msg_delete_age`; 0 is none). Past it the server answers a hard delete with 200, tells the others
 that the messages are gone, and keeps them, so the app has to check the age itself
 (`DeleteForEveryoneLimit`), by the phone's clock and with 30 seconds to spare. The limit holds for a

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/chat_preview_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_list_state.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/load_status.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store_opener.dart';
@@ -82,8 +83,12 @@ void main() {
     expect(container.read(chatListControllerProvider).status, LoadStatus.ready);
   });
 
-  test('pres msg on me bumps the unread count and the order', () async {
+  test('pres msg on me bumps the order, and the unread count once the '
+      'message is here', () async {
     await loadList();
+    session.histories[bob] = [
+      for (var seq = 1; seq <= 4; seq++) message(bob, seq),
+    ];
 
     session.emitPresence(
       const PresMessage(
@@ -94,9 +99,15 @@ void main() {
       ),
     );
 
-    final list = container.read(chatListControllerProvider);
-    expect(list.byTopic[bob]!.unread, 3);
-    expect(list.order.first, bob);
+    ChatListState list() => container.read(chatListControllerProvider);
+    expect(list().order.first, bob);
+    expect(list().byTopic[bob]!.unread, 2);
+    expect(list().byTopic[bob]!.hasNews, isTrue);
+
+    for (var i = 0; i < 400 && list().byTopic[bob]!.unread != 3; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(list().byTopic[bob]!.unread, 3);
   });
 
   test('pres read on me clears what another device read', () async {
@@ -494,9 +505,54 @@ void main() {
       await missCall();
       await until(() => unread() == 3);
 
+      session.histories[bob]!.add(message(bob, 6));
       listed(6);
 
-      expect(unread(), 4);
+      await until(() => unread() == 4);
+    });
+
+    /// Bob, all read, edits a message while the chat is closed. Every
+    /// unread count the list had meanwhile.
+    Future<Set<int?>> edited(void Function() announce) async {
+      session.chats[0] = chat(bob, lastSeq: 4, read: 4, lastMessageAt: at(4));
+      await loadList();
+      final shown = <int?>{};
+      container.listen(
+        chatListControllerProvider,
+        (_, list) => shown.add(list.byTopic[bob]?.unread),
+      );
+      session.histories[bob] = [
+        for (var seq = 1; seq <= 4; seq++) message(bob, seq),
+        DataMessage(
+          topic: bob,
+          seq: 5,
+          from: bob,
+          time: at(5),
+          head: const MessageHead(replaces: ':4'),
+          content: const PlainText('edited'),
+        ),
+      ];
+      announce();
+      await until(
+        () =>
+            container.read(chatPreviewControllerProvider)[bob]?.text ==
+            'edited',
+      );
+      await settle();
+      return shown;
+    }
+
+    test('an edit never shows as unread', () async {
+      expect(await edited(() => listed(5)), {0});
+      expect(container.read(chatSummaryProvider(bob))?.hasNews, isFalse);
+    });
+
+    test('nor one that a sync brings', () async {
+      final shown = await edited(() {
+        session.chats[0] = chat(bob, lastSeq: 5, read: 4, lastMessageAt: at(5));
+        container.read(chatListControllerProvider.notifier).refresh();
+      });
+      expect(shown, {0});
     });
 
     test('a read chat with only an update past the marker is read', () async {

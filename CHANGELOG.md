@@ -8,6 +8,11 @@
 - Message search finds an edited message by its new text only, also one edited in another Tinode app. The chat cache's
   database goes to version 5.
 - Deleting an edited message deletes its edits on the server too.
+- An edit no longer shows for a moment as an unread message in the chat list. The unread count of a chat waits for the
+  message itself, as the server announces an edit and a new message alike: two round trips in a 1:1 chat with calls on,
+  about a second more in a group, and 3 seconds at most.
+- **Fix:** in a 1:1 chat, "Delete for everyone" was offered on the other person's messages too. Now it is only on the
+  user's own. A group's owner can still delete anyone's.
 - **Fix:** "Delete for everyone" was offered on messages of any age, but past its `msg_delete_age` the server keeps the
   message and still says it's done, for a group's owner too: it vanished from the open apps and came back on the next
   device. It is offered now until 30 seconds before that limit, which the server tells, and not before the app has

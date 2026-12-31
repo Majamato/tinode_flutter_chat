@@ -10,20 +10,22 @@ import '../../support/pump_tinode_chat.dart';
 void main() {
   const tenMinutes = ServerInfo(version: '0.25', raw: {'msgDelAge': 600});
 
-  /// Opens the actions of a message of [age], in a chat where the user has
-  /// [mode].
+  /// Opens the actions of a message of [age] from [from], in the chat [topic]
+  /// where the user has [mode].
   Future<FakeTinodeSession> hold(
     WidgetTester tester, {
     required Duration age,
     required ServerInfo server,
     String mode = 'JRWPSD',
+    String topic = bob,
+    String from = alice,
   }) async {
     final sentAt = clock.now().toUtc().subtract(age);
     final session = FakeTinodeSession(
       serverInfo: server,
       chats: [
         chat(
-          bob,
+          topic,
           name: 'Bob',
           lastSeq: 1,
           read: 1,
@@ -32,7 +34,7 @@ void main() {
         ),
       ],
       histories: {
-        bob: [message(bob, 1, from: alice, text: 'Oops', time: sentAt)],
+        topic: [message(topic, 1, from: from, text: 'Oops', time: sentAt)],
       },
     );
     await pumpTinodeChat(
@@ -61,6 +63,28 @@ void main() {
 
     expect(find.text('Oops'), findsNothing);
     expect(session.calls, contains('delete $bob 1-2 hard'));
+  });
+
+  testWidgets("not the other person's, in a direct chat", (tester) async {
+    await hold(
+      tester,
+      age: const Duration(minutes: 1),
+      server: tenMinutes,
+      from: bob,
+    );
+    expect(forEveryone, findsNothing);
+  });
+
+  testWidgets("a member's, by the group's owner", (tester) async {
+    await hold(
+      tester,
+      age: const Duration(minutes: 1),
+      server: tenMinutes,
+      mode: 'JRWPASDO',
+      topic: friends,
+      from: bob,
+    );
+    expect(forEveryone, findsOneWidget);
   });
 
   testWidgets('one past the limit cannot, not even by the owner', (

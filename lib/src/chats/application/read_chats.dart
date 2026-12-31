@@ -25,7 +25,7 @@ class ReadChats extends _$ReadChats {
         }
         for (final MapEntry(key: topic, value: chat)
             in previous.byTopic.entries) {
-          if (chat.unread > 0 && (next.byTopic[topic]?.unread ?? 0) == 0) {
+          if (chat.hasNews && !(next.byTopic[topic]?.hasNews ?? false)) {
             _topics.add(topic);
           }
         }

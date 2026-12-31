@@ -665,6 +665,7 @@ void main() {
     );
 
     int? unread() => container.read(chatSummaryProvider(bob))?.unread;
+    int? readUpTo() => container.read(chatSummaryProvider(bob))?.read;
 
     /// Opens the chat once, so the cache holds it, and closes it.
     Future<void> cacheChat() async {
@@ -724,7 +725,7 @@ void main() {
 
       expect(chatState().seqs, [1, 2, 3]);
       expect(session.calls, isNot(contains('markRead $bob 5')));
-      expect(unread(), 2);
+      expect(readUpTo(), 3);
     });
 
     test('stays at what the cache shows when the fetch fails', () async {
@@ -737,7 +738,7 @@ void main() {
 
       expect(chatState().seqs, [1, 2, 3]);
       expect(session.calls, isNot(contains('markRead $bob 5')));
-      expect(unread(), 2);
+      expect(readUpTo(), 3);
     });
 
     test('stays at what the cache shows until the server answers', () async {
@@ -749,7 +750,7 @@ void main() {
       await settle();
 
       expect(session.calls, isNot(contains('markRead $bob 5')));
-      expect(unread(), 2);
+      expect(readUpTo(), 3);
       hold.complete();
       await settle();
     });

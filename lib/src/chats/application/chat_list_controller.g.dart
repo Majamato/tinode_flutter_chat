@@ -29,8 +29,10 @@ part of 'chat_list_controller.dart';
 ///
 /// A chat's unread count leaves out what isn't an unread message (see
 /// `uncountedBy`), such as how a call ended, or a call that was answered
-/// or declined: as they arrive live, and for those that came as `pres
-/// msg`, which doesn't tell, once the cache has them.
+/// or declined, or an edit. A `pres msg` and a sync tell only the new last
+/// seq, so the count waits until the cache has the messages, or
+/// [unreadCheckTimeout] is over: an edit would show as an unread message
+/// for a moment.
 ///
 /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
 /// for one whose first message still waits in the outbox.
@@ -62,8 +64,10 @@ final chatListControllerProvider = ChatListControllerProvider._();
 ///
 /// A chat's unread count leaves out what isn't an unread message (see
 /// `uncountedBy`), such as how a call ended, or a call that was answered
-/// or declined: as they arrive live, and for those that came as `pres
-/// msg`, which doesn't tell, once the cache has them.
+/// or declined, or an edit. A `pres msg` and a sync tell only the new last
+/// seq, so the count waits until the cache has the messages, or
+/// [unreadCheckTimeout] is over: an edit would show as an unread message
+/// for a moment.
 ///
 /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
 /// for one whose first message still waits in the outbox.
@@ -93,8 +97,10 @@ final class ChatListControllerProvider
   ///
   /// A chat's unread count leaves out what isn't an unread message (see
   /// `uncountedBy`), such as how a call ended, or a call that was answered
-  /// or declined: as they arrive live, and for those that came as `pres
-  /// msg`, which doesn't tell, once the cache has them.
+  /// or declined, or an edit. A `pres msg` and a sync tell only the new last
+  /// seq, so the count waits until the cache has the messages, or
+  /// [unreadCheckTimeout] is over: an edit would show as an unread message
+  /// for a moment.
   ///
   /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
   /// for one whose first message still waits in the outbox.
@@ -129,7 +135,7 @@ final class ChatListControllerProvider
 }
 
 String _$chatListControllerHash() =>
-    r'342f3e3b84b6b9ea29d274b8428017df3eac013d';
+    r'9cde71d1b15c91f539c928399bc23440792f2695';
 
 /// The chat list of the logged-in user: shown from the cache first, then
 /// synced with the server, kept current from `me` presence and from the
@@ -152,8 +158,10 @@ String _$chatListControllerHash() =>
 ///
 /// A chat's unread count leaves out what isn't an unread message (see
 /// `uncountedBy`), such as how a call ended, or a call that was answered
-/// or declined: as they arrive live, and for those that came as `pres
-/// msg`, which doesn't tell, once the cache has them.
+/// or declined, or an edit. A `pres msg` and a sync tell only the new last
+/// seq, so the count waits until the cache has the messages, or
+/// [unreadCheckTimeout] is over: an edit would show as an unread message
+/// for a moment.
 ///
 /// A direct chat without messages isn't shown (`ChatSummary.isListed`), but
 /// for one whose first message still waits in the outbox.
