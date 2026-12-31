@@ -16,13 +16,15 @@ extension CallRecordTexts on CallRecord {
         (false, false) => strings.incomingVideoCall,
       };
 
-  /// How it went: its length, or why it didn't happen.
+  /// How it went: its length, or why it didn't happen. The caller isn't told
+  /// that a call was declined: it reads as one that nobody answered.
   String status(TinodeChatStrings strings, {required bool outgoing}) =>
       switch (state) {
         CallState.finished => formatCallDuration(duration ?? Duration.zero),
         CallState.missed =>
           outgoing ? strings.callNoAnswer : strings.callMissed,
-        CallState.declined => strings.callDeclined,
+        CallState.declined =>
+          outgoing ? strings.callNoAnswer : strings.callDeclined,
         CallState.disconnected || CallState.busy => strings.callNotConnected,
         CallState.started ||
         CallState.accepted ||

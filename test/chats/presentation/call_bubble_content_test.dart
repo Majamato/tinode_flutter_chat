@@ -68,6 +68,26 @@ void main() {
     expect(find.byIcon(icons.cancelledCall), findsOneWidget);
   });
 
+  testWidgets('the caller sees a declined call as no answer too', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const CallRecord(state: CallState.declined),
+      outgoing: true,
+    );
+
+    expect(find.text('No answer'), findsOneWidget);
+    expect(find.text('Declined'), findsNothing);
+    expect(find.byIcon(icons.cancelledCall), findsOneWidget);
+  });
+
+  testWidgets('who declined a call sees that they did', (tester) async {
+    await pump(tester, const CallRecord(state: CallState.declined));
+
+    expect(find.text('Declined'), findsOneWidget);
+  });
+
   testWidgets('a running call is in progress', (tester) async {
     await pump(tester, const CallRecord(state: CallState.accepted));
 

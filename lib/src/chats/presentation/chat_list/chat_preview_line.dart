@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_list_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_preview_controller.dart';
 import 'package:tinode_flutter_chat/src/chats/application/message_runs.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/call_record.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_preview.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat/typing_indicator.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
@@ -70,15 +72,17 @@ class ChatPreviewLine extends ConsumerWidget {
       ChatPreviewKind.text || ChatPreviewKind.photo => (null, null),
     };
     final audioOnly = call?.audioOnly ?? true;
+    final callKind = audioOnly ? strings.voiceCall : strings.videoCall;
     final text = switch (preview) {
       ChatPreview(text: final text) when text.isNotEmpty => text,
       ChatPreview(kind: ChatPreviewKind.photo) => strings.photoMessage,
       ChatPreview(kind: ChatPreviewKind.video) => strings.videoMessage,
       ChatPreview(kind: ChatPreviewKind.voice) => strings.voiceMessage,
+      ChatPreview(isOwn: false, call: CallRecord(state: CallState.declined)) =>
+        '$callKind · ${strings.callDeclined}',
       ChatPreview(isMissedCall: true) =>
         audioOnly ? strings.missedVoiceCall : strings.missedVideoCall,
-      ChatPreview(kind: ChatPreviewKind.call) =>
-        audioOnly ? strings.voiceCall : strings.videoCall,
+      ChatPreview(kind: ChatPreviewKind.call) => callKind,
       _ => '',
     };
     return _line(

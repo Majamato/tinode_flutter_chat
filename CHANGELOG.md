@@ -1,5 +1,8 @@
 ## Unreleased
 
+- A caller no longer sees that their call was declined: it reads "No answer", as one that nobody took, in the chat and in
+  the calls history. Who declined it still sees "Declined".
+- **Fix:** the chat list told who declined a call that they missed it. It says "Voice call · Declined" now.
 - **New: editing a sent message.** A long press on one of the user's own text messages offers "Edit", which opens its
   text in the composer. The new text shows for everyone, with "Edited" before the time, and works offline as sending
   does. There is no time limit. Photos' captions, and formatted text from other Tinode apps, can't be edited. An edit

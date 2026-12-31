@@ -150,6 +150,33 @@ void main() {
     expect(find.text(strings.missedVoiceCall), findsOneWidget);
   });
 
+  testWidgets('a declined call reads as declined, but not to its caller', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    DataMessage declined(int seq, {required String from}) => DataMessage(
+      topic: bob,
+      seq: seq,
+      from: from,
+      time: at(seq),
+      head: const MessageHead(callState: CallState.declined, audioOnly: true),
+      content: DraftyContent(Drafty.videoCall(audioOnly: true)),
+    );
+
+    session.emitMessage(declined(3, from: bob));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('${strings.voiceCall} · ${strings.callDeclined}'),
+      findsOneWidget,
+    );
+    expect(find.text(strings.missedVoiceCall), findsNothing);
+
+    session.emitMessage(declined(4, from: alice));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.voiceCall), findsOneWidget);
+    expect(find.textContaining(strings.callDeclined), findsNothing);
+  });
+
   testWidgets("the user's own newest message reads You, in any chat", (
     tester,
   ) async {

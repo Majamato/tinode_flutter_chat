@@ -1117,10 +1117,11 @@ class TinodeChatStrings {
   /// A call the user received but did not answer.
   final String callMissed;
 
-  /// A call the user made that nobody answered.
+  /// A call the user made that nobody answered, or that was declined, which
+  /// the caller isn't told.
   final String callNoAnswer;
 
-  /// A call that the callee refused.
+  /// A call the user received and declined.
   final String callDeclined;
 
   /// A call that dropped before it was answered.
