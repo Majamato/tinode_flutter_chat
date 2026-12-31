@@ -145,6 +145,8 @@ class TinodeChatStrings {
     this.newGroup = 'New group',
     this.groupNameField = 'Group name',
     this.addMembersHint = 'Add members',
+    this.add = 'Add',
+    this.alreadyInGroup = 'Already in the group',
     this.createGroup = 'Create',
     this.membersNotAdded = 'Some members could not be added.',
     this.next = 'Next',
@@ -249,6 +251,7 @@ class TinodeChatStrings {
         'Groups you own are deleted for everyone. Messages you sent stay with '
         'the people you wrote to. This cannot be undone.',
     this.chatInfo = 'Chat info',
+    this.editGroup = 'Edit group',
     this.members = 'Members',
     this.ownerLabel = 'Owner',
     this.youLabel = 'You',
@@ -442,6 +445,8 @@ class TinodeChatStrings {
     this.newGroup = 'Nuevo grupo',
     this.groupNameField = 'Nombre del grupo',
     this.addMembersHint = 'Añadir miembros',
+    this.add = 'Añadir',
+    this.alreadyInGroup = 'Ya está en el grupo',
     this.createGroup = 'Crear',
     this.membersNotAdded = 'No se pudo añadir a algunos miembros.',
     this.next = 'Siguiente',
@@ -549,6 +554,7 @@ class TinodeChatStrings {
         'que enviaste seguirán en los chats de las demás personas. No se '
         'puede deshacer.',
     this.chatInfo = 'Información del chat',
+    this.editGroup = 'Editar grupo',
     this.members = 'Miembros',
     this.ownerLabel = 'Propietario',
     this.youLabel = 'Tú',
@@ -746,6 +752,8 @@ class TinodeChatStrings {
     this.newGroup = 'Nouveau groupe',
     this.groupNameField = 'Nom du groupe',
     this.addMembersHint = 'Ajouter des membres',
+    this.add = 'Ajouter',
+    this.alreadyInGroup = 'Déjà dans le groupe',
     this.createGroup = 'Créer',
     this.membersNotAdded = "Certains membres n'ont pas pu être ajoutés.",
     this.next = 'Suivant',
@@ -856,6 +864,7 @@ class TinodeChatStrings {
         'Les messages que vous avez envoyés restent chez leurs destinataires. '
         'Cette action est irréversible.',
     this.chatInfo = 'Infos de la discussion',
+    this.editGroup = 'Modifier le groupe',
     this.members = 'Membres',
     this.ownerLabel = 'Propriétaire',
     this.youLabel = 'Vous',
@@ -1335,16 +1344,22 @@ class TinodeChatStrings {
   /// Title of the screen that creates a group, and of the entry opening it.
   final String newGroup;
 
-  /// Hint of the new group's name field.
+  /// Hint of a group's name field.
   final String groupNameField;
 
-  /// Title of the screen that picks a new group's members.
+  /// Opens the choice of a group's members, and titles it.
   final String addMembersHint;
+
+  /// The button that adds the picked people to a group.
+  final String add;
+
+  /// Under the name of someone who can't be added to a group again.
+  final String alreadyInGroup;
 
   /// Label of the button that creates the new group.
   final String createGroup;
 
-  /// The group was created, but the server refused some of its members.
+  /// The server refused some of the people to add to a group.
   final String membersNotAdded;
 
   /// The button that goes on from picking a new group's members to naming
@@ -1368,7 +1383,7 @@ class TinodeChatStrings {
   /// Heading of the members on the new group screen, counting them.
   final String Function(int count) membersCount;
 
-  /// Label of the button that picks the new group's photo.
+  /// Label of the button that picks a group's photo.
   final String groupPhoto;
 
   /// Label of the button that unpicks `name` from a new group.
@@ -1641,6 +1656,9 @@ class TinodeChatStrings {
 
   /// Title of the screen about one chat.
   final String chatInfo;
+
+  /// Opens the change of a group's name and photo, and titles it.
+  final String editGroup;
 
   /// Heads a group's member list.
   final String members;

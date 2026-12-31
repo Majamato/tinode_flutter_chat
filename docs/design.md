@@ -281,6 +281,11 @@ while busy.
   `linkColor`, then the picked photo; a tap opens the photo sheet where there is a camera) and
   the name field (no border, a passive pencil, autofocus), then "MEMBERS: N" and the picked
   members on a card that wraps. Create stays disabled while the name is blank.
+- **Edit group** (the owner, from the group's info): the same card, without autofocus, with the
+  group's photo or initials over a dark strip with a white camera, and Save in place of Create.
+- **Add members to a group** (from its info, an "Add members" row over the members): the add
+  members screen with Add in place of Next, disabled while nobody is picked. Who is in the group
+  already is muted, over "Already in the group", without a pick mark.
 
 ## Settings
 

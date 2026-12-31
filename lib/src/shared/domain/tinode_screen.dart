@@ -83,6 +83,18 @@ final class TinodeAddMembersScreen extends TinodeScreen {
   const TinodeAddMembersScreen();
 }
 
+/// Picking people to add to a group that exists.
+final class TinodeAddToGroupScreen extends TinodeScreen {
+  /// The screen that adds members to the group named [topic].
+  const TinodeAddToGroupScreen(this.topic);
+
+  /// The group's topic name.
+  final String topic;
+
+  @override
+  List<Object?> get props => [topic];
+}
+
 /// Naming a new group and giving it a photo, its second step.
 final class TinodeNewGroupScreen extends TinodeScreen {
   /// The new group screen.
@@ -137,6 +149,18 @@ final class TinodeChatInfoScreen extends TinodeScreen {
   const TinodeChatInfoScreen(this.topic);
 
   /// The chat's topic name.
+  final String topic;
+
+  @override
+  List<Object?> get props => [topic];
+}
+
+/// Changing a group's photo and name.
+final class TinodeEditGroupScreen extends TinodeScreen {
+  /// The edit screen of the group named [topic].
+  const TinodeEditGroupScreen(this.topic);
+
+  /// The group's topic name.
   final String topic;
 
   @override

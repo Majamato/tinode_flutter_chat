@@ -108,6 +108,10 @@ abstract interface class TinodeSession {
   /// release it with [detach].
   Future<String> createGroup({required Profile public});
 
+  /// Replaces the profile (name and photo) of the group [topic], which must
+  /// be attached. Only its owner may.
+  Future<void> updateGroup(String topic, Profile public);
+
   /// Adds the user [userId] to the group [topic] with the group's default
   /// access. Needs the `S` permission.
   Future<void> addMember(String topic, String userId);

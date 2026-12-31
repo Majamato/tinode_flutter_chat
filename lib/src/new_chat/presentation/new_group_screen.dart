@@ -8,12 +8,10 @@ import 'package:tinode_flutter_chat/src/new_chat/application/new_group_controlle
 import 'package:tinode_flutter_chat/src/new_chat/application/new_group_members_controller.dart';
 import 'package:tinode_flutter_chat/src/new_chat/application/new_group_photo_controller.dart';
 import 'package:tinode_flutter_chat/src/new_chat/presentation/create_group_button.dart';
-import 'package:tinode_flutter_chat/src/new_chat/presentation/group_photo_button.dart';
+import 'package:tinode_flutter_chat/src/new_chat/presentation/group_card.dart';
 import 'package:tinode_flutter_chat/src/new_chat/presentation/picked_members_card.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/tinode_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/glass_scaffold.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/icons/chat_icon_size.dart';
-import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_icons.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/notice/chat_notices.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/settings_label.dart';
@@ -113,8 +111,6 @@ class _GroupForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = TinodeChatStrings.of(context);
-    final chat = TinodeChatTheme.of(context);
     final padding = MediaQuery.paddingOf(context);
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -125,40 +121,7 @@ class _GroupForm extends StatelessWidget {
         padding.bottom + 24,
       ),
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: chat.cardColor,
-            borderRadius: BorderRadius.circular(chat.cardRadius),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                const GroupPhotoButton(),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: name,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: strings.groupNameField,
-                      prefixIcon: Icon(
-                        TinodeChatIcons.of(context).editName,
-                        size: ChatIconSize.label,
-                        color: chat.iconPassiveColor,
-                      ),
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        GroupCard(name: name, autofocus: true),
         const SizedBox(height: 22),
         const _MembersLabel(),
         const PickedMembersCard(wrap: true),

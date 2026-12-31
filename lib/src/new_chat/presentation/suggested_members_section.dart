@@ -11,7 +11,10 @@ import 'package:tinode_flutter_chat/src/shared/presentation/settings_label.dart'
 /// direct chats at all, a line saying how to find people. Watches the
 /// suggestions.
 class SuggestedMembersSection extends ConsumerWidget {
-  const SuggestedMembersSection({super.key});
+  const SuggestedMembersSection({this.group, super.key});
+
+  /// The group they are added to; null for a new one.
+  final String? group;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,6 +38,7 @@ class SuggestedMembersSection extends ConsumerWidget {
             itemBuilder: (context, index) => PickableMemberTile(
               key: ValueKey(people[index].topic),
               result: people[index],
+              group: group,
               first: index == 0,
               last: index == people.length - 1,
             ),

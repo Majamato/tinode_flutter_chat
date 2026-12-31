@@ -431,6 +431,11 @@ final class CachedTinodeSession implements ChatSession {
     return name;
   }
 
+  /// The change reaches the cache once the chat is fetched again ([chat]).
+  @override
+  Future<void> updateGroup(String topic, Profile public) =>
+      _remote.updateGroup(topic, public);
+
   @override
   Future<void> addMember(String topic, String userId) =>
       _remote.addMember(topic, userId);

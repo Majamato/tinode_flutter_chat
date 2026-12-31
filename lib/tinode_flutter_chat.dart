@@ -45,6 +45,7 @@ export 'src/shared/domain/tinode_screen.dart'
     show
         TinodeAccountScreen,
         TinodeAddMembersScreen,
+        TinodeAddToGroupScreen,
         TinodeAppearanceScreen,
         TinodeAttachmentPreviewScreen,
         TinodeCallsScreen,
@@ -54,6 +55,7 @@ export 'src/shared/domain/tinode_screen.dart'
         TinodeChatScreen,
         TinodeChatSearchScreen,
         TinodeConfirmEmailScreen,
+        TinodeEditGroupScreen,
         TinodeFindPeopleScreen,
         TinodeImageViewerScreen,
         TinodeMessageSearchScreen,

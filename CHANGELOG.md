@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **New: editing a group.** Its owner changes the name and photo from the group's info, with the pencil in the bar.
+- **New: adding members to a group that exists,** from its info, with the picker of a new group. Who may is the server's
+  `S` permission: the owner and, by Tinode's default, every member. Those already in the group say so.
+- New texts and icon: `TinodeChatStrings.editGroup`, `add` and `alreadyInGroup`, `TinodeChatIcons.addMembers`. New
+  screens for an `appBarBuilder`: `TinodeEditGroupScreen` and `TinodeAddToGroupScreen`.
 - A caller no longer sees that their call was declined: it reads "No answer", as one that nobody took, in the chat and in
   the calls history. Who declined it still sees "Declined".
 - **Fix:** the chat list told who declined a call that they missed it. It says "Voice call · Declined" now.

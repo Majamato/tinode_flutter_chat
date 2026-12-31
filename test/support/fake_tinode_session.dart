@@ -142,12 +142,15 @@ final class FakeTinodeSession implements TinodeSession {
   Exception? failDeleteAccount;
   Exception? failProfile;
   Exception? failUpdateProfile;
+  Exception? failUpdateGroup;
   Exception? failDeleteChat;
   Exception? failRemoveMember;
 
-  /// When set, `createAccount` and `updateProfile` wait for it.
+  /// When set, `createAccount`, `updateProfile` and `updateGroup` wait for
+  /// it.
   Completer<void>? holdSignUp;
   Completer<void>? holdUpdateProfile;
+  Completer<void>? holdUpdateGroup;
 
   /// Users that `addMember` refuses to add, as a server would without `S`.
   final refuseMembers = <String>{};
@@ -595,6 +598,30 @@ final class FakeTinodeSession implements TinodeSession {
     return topic;
   }
 
+  /// Changes the group in [chats] and [descriptions]; like the server, tells
+  /// this session nothing.
+  @override
+  Future<void> updateGroup(String topic, Profile public) async {
+    calls.add('updateGroup $topic ${public.name}');
+    await holdUpdateGroup?.future;
+    _requireConnected();
+    if (failUpdateGroup case final error?) {
+      failUpdateGroup = null;
+      throw error;
+    }
+    descriptions[topic] = TopicDescription(public: public);
+    final index = chats.indexWhere((c) => c.topic == topic);
+    final old = chats[index];
+    chats[index] = Subscription(
+      topic: topic,
+      lastSeq: old.lastSeq,
+      read: old.read,
+      lastMessageAt: old.lastMessageAt,
+      access: old.access,
+      public: public,
+    );
+  }
+
   @override
   Future<void> addMember(String topic, String userId) async {
     calls.add('addMember $topic $userId');
@@ -602,7 +629,23 @@ final class FakeTinodeSession implements TinodeSession {
     if (refuseMembers.contains(userId)) {
       throw const ServerException(403, 'permission denied');
     }
+    if (memberLists[topic]?.any((m) => m.userId == userId) ?? false) {
+      throw const ServerException(304, 'not modified');
+    }
     addedMembers.putIfAbsent(topic, () => []).add(userId);
+    // A group whose members the test gave has one more.
+    memberLists[topic]?.add(
+      Subscription(
+        userId: userId,
+        public:
+            chats.where((c) => c.topic == userId).firstOrNull?.public ??
+            found.values
+                .expand((results) => results)
+                .where((r) => r.topic == userId)
+                .firstOrNull
+                ?.public,
+      ),
+    );
   }
 
   @override

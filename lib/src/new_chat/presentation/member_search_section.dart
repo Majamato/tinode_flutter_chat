@@ -20,7 +20,10 @@ import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_th
 /// an error with a retry, or "nobody found" when neither the suggestions
 /// nor the server have anyone. Watches the search.
 class MemberSearchSection extends ConsumerWidget {
-  const MemberSearchSection({super.key});
+  const MemberSearchSection({this.group, super.key});
+
+  /// The group they are added to; null for a new one.
+  final String? group;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +53,7 @@ class MemberSearchSection extends ConsumerWidget {
           itemBuilder: (context, index) => PickableMemberTile(
             key: ValueKey(found[index].topic),
             result: found[index],
+            group: group,
             first: index == 0,
             last: index == found.length - 1,
           ),

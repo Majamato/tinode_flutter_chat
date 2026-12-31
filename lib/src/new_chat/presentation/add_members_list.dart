@@ -7,7 +7,10 @@ import 'package:tinode_flutter_chat/src/new_chat/presentation/suggested_members_
 /// members, the suggested ones, then those the server found. Watches
 /// nothing.
 class AddMembersList extends StatelessWidget {
-  const AddMembersList({super.key});
+  const AddMembersList({this.group, super.key});
+
+  /// The group they are added to; null for a new one.
+  final String? group;
 
   @override
   Widget build(BuildContext context) {
@@ -26,11 +29,11 @@ class AddMembersList extends StatelessWidget {
               padding.right + 16,
               padding.bottom + 24,
             ),
-            sliver: const SliverMainAxisGroup(
+            sliver: SliverMainAxisGroup(
               slivers: [
-                SliverToBoxAdapter(child: PickedMembersCard()),
-                SuggestedMembersSection(),
-                MemberSearchSection(),
+                const SliverToBoxAdapter(child: PickedMembersCard()),
+                SuggestedMembersSection(group: group),
+                MemberSearchSection(group: group),
               ],
             ),
           ),

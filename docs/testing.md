@@ -56,8 +56,10 @@ expect(session.calls, contains('markRead $bob 3'));   // what the app sent
 - `found[query]` is what `find` answers for the exact `fnd` query (`bob,basic:bob` for the input
   `bob`); `holdFind` holds it and `failFind` refuses the next one. `createGroup` names groups
   `grpNew1`, `grpNew2`…, adds them to `chats` (as the next sync would show them) and holds one
-  attach; `failCreateGroup` refuses the next one. `addMember` records `members[topic]`, and refuses
-  the users in `refuseMembers` with a 403.
+  attach; `failCreateGroup` refuses the next one. `addMember` records `addedMembers[topic]`, adds
+  to `memberLists[topic]` when the test gave one (a 304 for who is in it), and refuses the users in
+  `refuseMembers` with a 403. `updateGroup` changes the group in `chats`; `holdUpdateGroup` holds it
+  and `failUpdateGroup` refuses the next one.
 - While not `Connected`, `attach`, `chatList`, `history`, `publish`, `deleteMessages`,
   `deleteLog`, `find`, `createGroup` and `addMember` throw `ConnectionClosedException`, like the
   client.

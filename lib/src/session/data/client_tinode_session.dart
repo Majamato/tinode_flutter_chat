@@ -205,6 +205,10 @@ final class ClientTinodeSession implements TinodeSession {
   }
 
   @override
+  Future<void> updateGroup(String topic, Profile public) =>
+      _client.setDescription(topic, public: public);
+
+  @override
   Future<void> addMember(String topic, String userId) =>
       _client.setSubscription(topic, userId: userId);
 

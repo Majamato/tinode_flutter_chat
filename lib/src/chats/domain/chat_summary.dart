@@ -22,6 +22,7 @@ final class ChatSummary with ValueObject {
     this.canDeleteForEveryone = false,
     this.isOwner = false,
     this.canManageMembers = false,
+    this.canAddMembers = false,
     this.online = false,
     this.lastSeen,
     this.presenceHidden = false,
@@ -52,6 +53,7 @@ final class ChatSummary with ValueObject {
       canDeleteForEveryone: mode?.has(Permission.delete) ?? false,
       isOwner: mode?.has(Permission.owner) ?? false,
       canManageMembers: mode?.has(Permission.approve) ?? false,
+      canAddMembers: mode?.has(Permission.share) ?? false,
       isFormer: former,
       online: !hidden && subscription.online,
       lastSeen: hidden ? null : subscription.seen?.when,
@@ -97,6 +99,10 @@ final class ChatSummary with ValueObject {
 
   /// The user may remove members (`A`), e.g. a group's owner.
   final bool canManageMembers;
+
+  /// The user may add members (`S`): a group's owner, and by Tinode's
+  /// default every member.
+  final bool canAddMembers;
 
   /// The other user of a direct chat is online. Live only: the cache keeps
   /// no presence. For a group it means someone is attached, which the chat
@@ -229,6 +235,7 @@ final class ChatSummary with ValueObject {
     canDeleteForEveryone: canDeleteForEveryone,
     isOwner: isOwner,
     canManageMembers: canManageMembers,
+    canAddMembers: canAddMembers,
     online: online ?? this.online,
     lastSeen: lastSeen ?? this.lastSeen,
     presenceHidden: presenceHidden,
@@ -252,6 +259,7 @@ final class ChatSummary with ValueObject {
     canDeleteForEveryone,
     isOwner,
     canManageMembers,
+    canAddMembers,
     online,
     lastSeen,
     presenceHidden,

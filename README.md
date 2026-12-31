@@ -12,8 +12,8 @@ A drop-in Flutter chat UI for the [Tinode](https://github.com/tinode/chat) chat 
 - A profile screen, from the settings (or the chat list's menu without the tab bar), edits the
   user's name and photo. An account screen, next to it, changes the password (typed twice; the
   login stays), logs out and deletes the account.
-- A chat's info screen, from its title, lists a group's members and removes them, and deletes a
-  chat or a group, or leaves a group. Chats deleted elsewhere, or that the user was removed from,
+- A chat's info screen, from its title, lists a group's members, adds and removes them, and deletes a
+  chat or a group, or leaves a group. A group's owner changes its name and photo there. Chats deleted elsewhere, or that the user was removed from,
   leave the list.
 - Shows the chat list from `me`, newest first, with unread counts that follow new messages and reads
   from other devices.
@@ -672,8 +672,8 @@ where it needs the protocol:
    Rich Drafty rendering (bold, links, mentions) is still to come: messages show their plain
    text.
 4. ~~**Account and profile**~~: done (sign up with email confirmation, password reset by email, edit name and
-   photo, change the password, log out, delete the account, delete or leave chats, remove group
-   members).
+   photo, change the password, log out, delete the account, delete or leave chats, change a
+   group's name and photo, add and remove its members).
 5. ~~**Push**~~: done (the host's push token registered for whoever logs in and removed on log
    out, `TinodePush` to read pushes, `openChat` for tapped notifications).
 6. ~~**Background calls**~~: done (CallKit and a self-managed Telecom connection, ringing from a

@@ -6,6 +6,7 @@ import 'package:tinode_flutter_chat/src/chats/presentation/chat/chat_presence_li
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_info/chat_exit_tile.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_info/chat_members_section.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_info/chat_photo.dart';
+import 'package:tinode_flutter_chat/src/chats/presentation/chat_info/edit_group_button.dart';
 import 'package:tinode_flutter_chat/src/chats/presentation/chat_list/chat_title.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/tinode_screen.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/failure_message.dart';
@@ -17,8 +18,8 @@ import 'package:tinode_flutter_chat/src/shared/presentation/tinode_back_button.d
 
 /// About one chat: its photo, which a tap opens full screen, and name,
 /// whether the peer of a direct chat is online or when they were last
-/// seen, a group's members, and deleting or leaving it. A failed action
-/// shows in a notice.
+/// seen, a group's members, and deleting or leaving it. A group's owner
+/// can change its photo and name. A failed action shows in a notice.
 class ChatInfoScreen extends ConsumerWidget {
   const ChatInfoScreen({required this.topic, super.key});
 
@@ -44,6 +45,7 @@ class ChatInfoScreen extends ConsumerWidget {
         title: Text(TinodeChatStrings.of(context).chatInfo),
         // The chevron alone: the chat's name is right below.
         leading: const TinodeBackButton(),
+        actions: [EditGroupButton(topic: topic)],
       ),
       body: SafeArea(
         child: ListView(

@@ -71,6 +71,7 @@ class TinodeChatIcons {
     this.delete = PhosphorIconsRegular.trashSimple,
     this.deleteForever = PhosphorIconsRegular.trash,
     this.leaveChat = PhosphorIconsRegular.signOut,
+    this.addMembers = PhosphorIconsRegular.userPlus,
     this.removeMember = PhosphorIconsRegular.userMinus,
     this.voiceCall = PhosphorIconsRegular.phone,
     this.videoCall = PhosphorIconsRegular.videoCamera,
@@ -239,6 +240,9 @@ class TinodeChatIcons {
   /// Leaves a group.
   final IconData leaveChat;
 
+  /// Adds people to a group.
+  final IconData addMembers;
+
   /// Removes someone from a group.
   final IconData removeMember;
 
@@ -349,6 +353,7 @@ class TinodeChatIcons {
     delete,
     deleteForever,
     leaveChat,
+    addMembers,
     removeMember,
     voiceCall,
     videoCall,

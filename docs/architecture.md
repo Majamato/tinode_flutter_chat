@@ -65,8 +65,9 @@ lib/
                                   search button
     new_chat/                     finding people and starting chats (the chat list's search)
       domain/                     findQuery, SearchResult, FindState, NewGroup
-      application/                FindController(scope), NewGroupController
-      presentation/               search and new group screens, the chat list's new chat button
+      application/                FindController(scope), NewGroupController, AddToGroupController
+      presentation/               search, new group and add to group screens, the chat list's
+                                  new chat button
     attachments/                  sending and showing images, videos, files and recordings
       domain/                     MessageAttachment, OutgoingAttachment, PickedFile, LocalFile,
                                   FileDownloadState, ProgressThrottle, imageSizeOf,
@@ -227,7 +228,8 @@ TinodeChat                      owns the container
               │                     pill, MessageSearchButton and CallButtons on one glass
               │                     island) and the ComposerDock, padded by their heights
               ├ MessageSearchScreen pushed by MessageSearchButton, over its chat
-              ├ ChatInfoScreen      pushed by tapping the chat's title
+              ├ ChatInfoScreen      pushed by tapping the chat's title; EditGroupScreen and
+              │                     AddToGroupScreen over it
               ├ CallLayer           over the routes: IncomingCallView or CallView
               └ ReconnectingBanner  below the routes, while the link is restored
 ```
@@ -907,6 +909,18 @@ remove button for those the user may remove (`A`, not the owner, not themselves)
 (`ChatExit`): "Delete chat" in a 1:1 chat (the peer keeps their side), "Delete group" for the owner
 (for everyone) and "Leave group" for other members. `ChatActionsController(topic)` runs them,
 online only, and drops the chat from the list; the screen then goes back to the list.
+
+**Editing a group** (`EditGroupScreen`, a pencil in the info's bar for the owner, `O`):
+`EditGroupController(topic)` uploads a new photo first, then saves it with the name (`updateGroup`),
+starting from the server's profile so its other fields survive. The server sends `pres upd` to the
+others but not to the device that saved, so the controller fetches the chat itself.
+
+**Adding to a group** (`AddToGroupScreen`, for who has `S`: the owner and, by Tinode's default, every
+member): the new group's member picker, with those already in marked and not pickable
+(`isInGroup`). `AddToGroupController(topic)` adds the picked people in parallel, unpicks those added
+and syncs the members; who was refused stays picked. A 304 means that they are in already (or, on an
+edit, that nothing changed), and counts as done. Both need the group attached, which its chat, under
+these screens, does.
 
 **Profile** (`ProfileScreen`, from the chat list's menu or the settings): `ProfileController` shows
 this device's copy at once (`storedProfile`, one row in the chat cache), also offline, and checks `me`
