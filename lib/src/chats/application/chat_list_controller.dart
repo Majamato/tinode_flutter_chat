@@ -92,6 +92,12 @@ class ChatListController extends _$ChatListController {
         _changed.add(topic);
       }),
       session.outbox.listen((event) => _onOutbox(session, event, lifetime)),
+      session.endedChats.listen(
+        (end) => switch (end.kept) {
+          final kept? => _put(kept),
+          null => remove(end.topic),
+        },
+      ),
       // Presence missed while the link was down is never replayed.
       session.statusChanges
           .where((s) => s is Connected)
@@ -215,11 +221,12 @@ class ChatListController extends _$ChatListController {
 
   /// Shows [chat] as the session holds it, new or in place of the one
   /// shown. Last seen never moves back: the description may have told more.
+  /// A chat that came to its end has none.
   void _put(Subscription chat) {
     final fresh = _summary(chat);
     state = state.put(switch (state.byTopic[fresh.topic]?.lastSeen) {
-      final seen? => fresh.withLastSeen(seen),
-      null => fresh,
+      final seen? when !fresh.isFormer => fresh.withLastSeen(seen),
+      _ => fresh,
     });
   }
 
@@ -312,11 +319,10 @@ class ChatListController extends _$ChatListController {
         markRead(topic, seq);
       case (PresenceEvent.gone, _):
         // Deleted, or the user left or was removed, maybe elsewhere. A
-        // group stays to be read.
+        // group stays to be read. What becomes of a direct chat the session
+        // finds out (`ChatSession.endedChats`).
         if (TopicKind.of(topic) == TopicKind.group) {
           state = state.update(topic, (chat) => chat.asFormer());
-        } else {
-          remove(topic);
         }
       case (PresenceEvent.online || PresenceEvent.offline, _):
         state = state.update(

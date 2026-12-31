@@ -323,8 +323,9 @@ while busy.
   24 px in: a 56 px circle in `colorScheme.error` @ 12 % behind a 28 px icon in that color, the
   title (`titleLarge`, a header) and under it what happens (`bodyMedium` in `onSurfaceVariant`),
   then two full-width 54 px buttons 8 px apart: the action filled in `colorScheme.error`, a tap
-  ticking the haptics, over Cancel on `surfaceContainer`. A text taller than the sheet may be
-  scrolls; the buttons stay. Dragging it down or tapping outside cancels.
+  ticking the haptics, over Cancel on `surfaceContainer`. The sheet grows as tall as its text
+  (`fitContent`), unlike the others, which Material caps at 9/16 of the screen; one taller than the
+  screen scrolls, and the buttons stay. Dragging it down or tapping outside cancels.
 - Read by lists the members under its title, with "Delivered to" as an upper-case
   `labelMedium` label in `outline`.
 

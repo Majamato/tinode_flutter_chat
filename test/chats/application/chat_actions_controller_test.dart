@@ -133,6 +133,7 @@ void main() {
     open(bob);
     await settle();
 
+    session.chats.removeWhere((chat) => chat.topic == bob);
     gone(bob);
     await settle();
 

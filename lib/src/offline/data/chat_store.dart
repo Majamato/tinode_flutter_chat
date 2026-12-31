@@ -118,16 +118,26 @@ final class ChatStore {
         }
       });
 
-  /// The user is no longer in the group [topic], since [at] if known. What
-  /// is here of it stays to be read: its row says so with `deleted`.
-  Future<void> loseChat(String topic, {DateTime? at}) =>
-      _db.transaction(() async {
-        if (await chat(topic) case final stored?) {
-          await _db
-              .into(_db.chats)
-              .insertOnConflictUpdate(_chatRow(merge.loseChat(stored, at: at)));
-        }
-      });
+  /// The user is no longer in the group [topic], or the other user of the
+  /// direct chat [topic] deleted their account, since [at] if known. What is
+  /// here of it stays to be read: its row says so with `deleted`.
+  ///
+  /// A direct chat whose newest messages aren't here counts as read: the
+  /// server gives them to nobody any more, so nothing could ever read them.
+  Future<void> loseChat(String topic, {DateTime? at}) => _db.transaction(
+    () async {
+      if (await chat(topic) case final stored?) {
+        final here = ((await coverage(topic)).top?.high ?? 1) - 1;
+        final lost = merge.loseChat(
+          stored,
+          at: at,
+          allRead:
+              TopicKind.of(topic) == TopicKind.direct && here < stored.lastSeq,
+        );
+        await _db.into(_db.chats).insertOnConflictUpdate(_chatRow(lost));
+      }
+    },
+  );
 
   /// Drops what waits in the outbox for [topic], and returns it: the caller
   /// deletes its staged files.

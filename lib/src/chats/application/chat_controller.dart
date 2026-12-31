@@ -41,8 +41,9 @@ const readMarkerInterval = Duration(seconds: 1);
 /// marks what the user sees as read, once the app is on screen. Each attach
 /// also syncs the chat's members. Detaches when the chat screen closes.
 ///
-/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-/// cache holds, without asking the server.
+/// A group the user is no longer in, or a direct chat whose other user
+/// deleted their account (`ChatSummary.isFormer`), shows what the cache
+/// holds.
 @riverpod
 class ChatController extends _$ChatController {
   late ChatSession _session;
@@ -117,14 +118,8 @@ class ChatController extends _$ChatController {
       session.messages.where((m) => m.topic == topic).listen(_onLive),
       session.outbox.where((e) => e.topic == topic).listen(_onOutbox),
       session.deletions.where((d) => d.topic == topic).listen(_onDeletion),
-      session.presence
-          .where(
-            (p) =>
-                p.topic == 'me' &&
-                p.event == PresenceEvent.gone &&
-                p.source == topic &&
-                TopicKind.of(topic) != TopicKind.group,
-          )
+      session.endedChats
+          .where((end) => end.topic == topic && end.kept == null)
           .listen((_) => state = state.failed(ChatFailure.gone)),
       session.statusChanges
           .where((s) => s is Connected)
@@ -308,7 +303,7 @@ class ChatController extends _$ChatController {
       if (_olderMissed) {
         unawaited(loadOlder());
       }
-    } on FormerGroupException {
+    } on FormerChatException {
       if (lifetime.isActive && state.status != LoadStatus.ready) {
         state = state.ready(hasOlder: false);
       }

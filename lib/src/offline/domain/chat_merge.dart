@@ -4,33 +4,48 @@ import 'package:tinode_dart_client/tinode_dart_client.dart';
 
 /// [stored] updated by [patch], a chat from a `get sub` with "if modified
 /// since": a `public` or `private` left out is unchanged, and counters never
-/// move back. A chat that comes with the user's access, or by itself
-/// ([member]), is theirs again if it was lost.
+/// move back. A group that comes with the user's access, or a chat by itself
+/// ([member]), is theirs again if it was lost. A direct chat lost with the
+/// other user's account stays so in a list, which goes on naming it with
+/// the user's access.
 Subscription mergeChat(
   Subscription stored,
   Subscription patch, {
   bool member = false,
-}) => Subscription(
-  topic: patch.topic ?? stored.topic,
-  userId: patch.userId ?? stored.userId,
-  updated: _later(stored.updated, patch.updated),
-  deleted: member || patch.access != null ? null : stored.deleted,
-  lastMessageAt: _later(stored.lastMessageAt, patch.lastMessageAt),
-  access: patch.access ?? stored.access,
-  online: patch.online,
-  lastSeq: max(stored.lastSeq, patch.lastSeq),
-  read: max(stored.read, patch.read),
-  received: max(stored.received, patch.received),
-  lastDeleteId: max(stored.lastDeleteId, patch.lastDeleteId),
-  public: patch.public ?? stored.public,
-  private: patch.private ?? stored.private,
-  seen: patch.seen ?? stored.seen,
-);
+}) {
+  if (!member &&
+      stored.deleted != null &&
+      TopicKind.of(stored.topic!) == TopicKind.direct) {
+    return stored;
+  }
+  return Subscription(
+    topic: patch.topic ?? stored.topic,
+    userId: patch.userId ?? stored.userId,
+    updated: _later(stored.updated, patch.updated),
+    deleted: member || patch.access != null ? null : stored.deleted,
+    lastMessageAt: _later(stored.lastMessageAt, patch.lastMessageAt),
+    access: patch.access ?? stored.access,
+    online: patch.online,
+    lastSeq: max(stored.lastSeq, patch.lastSeq),
+    read: max(stored.read, patch.read),
+    received: max(stored.received, patch.received),
+    lastDeleteId: max(stored.lastDeleteId, patch.lastDeleteId),
+    public: patch.public ?? stored.public,
+    private: patch.private ?? stored.private,
+    seen: patch.seen ?? stored.seen,
+  );
+}
 
-/// [chat], a group the user is no longer in: since [at] when the server
-/// said so in a list. Live it doesn't say when; the chat's own newest time
-/// stands in, so that [chatListWatermark] stays the server's.
-Subscription loseChat(Subscription chat, {DateTime? at}) => Subscription(
+/// [chat], a group the user is no longer in, or a direct chat whose other
+/// user deleted their account: since [at] when the server said so in a
+/// list. Live it doesn't say when; the chat's own newest time stands in, so
+/// that [chatListWatermark] stays the server's. With [allRead] nothing of
+/// it counts as unread.
+Subscription loseChat(
+  Subscription chat, {
+  DateTime? at,
+  bool allRead = false,
+}) => Subscription(
   topic: chat.topic,
   userId: chat.userId,
   updated: chat.updated,
@@ -41,7 +56,7 @@ Subscription loseChat(Subscription chat, {DateTime? at}) => Subscription(
   lastMessageAt: chat.lastMessageAt,
   access: chat.access,
   lastSeq: chat.lastSeq,
-  read: chat.read,
+  read: allRead ? max(chat.read, chat.lastSeq) : chat.read,
   received: chat.received,
   lastDeleteId: chat.lastDeleteId,
   public: chat.public,

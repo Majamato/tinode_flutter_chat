@@ -155,6 +155,10 @@ final class FakeTinodeSession implements TinodeSession {
   /// Topics that `attach` refuses with a 403, as a server would.
   final refuseAttach = <String>{};
 
+  /// Users who deleted their account and groups that were deleted: the
+  /// server knows them no more.
+  final Set<String> erased = {};
+
   /// The members `addMember` added, by group.
   final addedMembers = <String, List<String>>{};
 
@@ -459,6 +463,9 @@ final class FakeTinodeSession implements TinodeSession {
       failProfile = null;
       throw error;
     }
+    if (erased.contains(topic)) {
+      throw const ServerException(404, 'user not found');
+    }
     return topic == 'me'
         ? TopicDescription(public: profile)
         : descriptions[topic];
@@ -480,6 +487,9 @@ final class FakeTinodeSession implements TinodeSession {
   Future<String> attach(String topic) async {
     calls.add('attach $topic');
     _requireConnected();
+    if (erased.contains(topic)) {
+      throw const ServerException(404, 'not found');
+    }
     if (refuseAttach.contains(topic)) {
       throw const ServerException(403, 'denied');
     }

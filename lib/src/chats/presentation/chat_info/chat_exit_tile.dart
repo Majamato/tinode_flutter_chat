@@ -55,7 +55,7 @@ class ChatExitTile extends ConsumerWidget {
       message: strings.leaveGroupConfirm,
       action: strings.leaveGroup,
     ),
-    ChatExit.deleteFormerGroup => (
+    ChatExit.deleteFormerGroup || ChatExit.deleteOrphanedChat => (
       title: strings.deleteChatConfirmTitle,
       message: strings.deleteFormerGroupConfirm,
       action: strings.deleteChat,

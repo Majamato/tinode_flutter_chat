@@ -460,9 +460,16 @@ void main() {
     final ways = <String, Future<void> Function()>{
       'deleted': () => session.deleteChat(bob),
       'left': () => session.leaveChat(bob),
-      'gone from the server': () async => remote.emitPresence(
-        const PresMessage(topic: 'me', event: PresenceEvent.gone, source: bob),
-      ),
+      'gone from the server': () async {
+        remote.chats.removeWhere((chat) => chat.topic == bob);
+        remote.emitPresence(
+          const PresMessage(
+            topic: 'me',
+            event: PresenceEvent.gone,
+            source: bob,
+          ),
+        );
+      },
     };
 
     for (final MapEntry(key: way, value: go) in ways.entries) {

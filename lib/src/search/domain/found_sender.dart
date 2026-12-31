@@ -14,15 +14,26 @@ enum FoundSenderKind {
 
 /// Who sent a found message, as its result names them.
 final class FoundSender with ValueObject {
-  const FoundSender.own() : kind = FoundSenderKind.own, name = null;
-  const FoundSender.chat() : kind = FoundSenderKind.chat, name = null;
+  const FoundSender.own()
+    : kind = FoundSenderKind.own,
+      name = null,
+      accountDeleted = false;
+  const FoundSender.chat()
+    : kind = FoundSenderKind.chat,
+      name = null,
+      accountDeleted = false;
 
-  /// A group member; [name] is null while unknown.
-  const FoundSender.member(this.name) : kind = FoundSenderKind.member;
+  /// Someone in a group, or who was; [name] is null while unknown, and for
+  /// good when [accountDeleted].
+  const FoundSender.member(this.name, {this.accountDeleted = false})
+    : kind = FoundSenderKind.member;
 
   final FoundSenderKind kind;
   final String? name;
 
+  /// They deleted their account.
+  final bool accountDeleted;
+
   @override
-  List<Object?> get props => [kind, name];
+  List<Object?> get props => [kind, name, accountDeleted];
 }

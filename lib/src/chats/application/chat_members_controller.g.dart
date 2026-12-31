@@ -89,7 +89,7 @@ final class ChatMembersControllerProvider
 }
 
 String _$chatMembersControllerHash() =>
-    r'b989074d5a57e05c0b80f69e2dfde4bd06795043';
+    r'13369691694b40d0171af77748ced5b33f30c6ab';
 
 /// The members of one open chat: shown from the cache, fetched in full
 /// whenever the chat attaches ([sync], called by `ChatController`), and
@@ -238,7 +238,7 @@ final class MessageSenderProvider
   }
 }
 
-String _$messageSenderHash() => r'e26e3728508d303d1ee0015025f0dc5e5617d7bc';
+String _$messageSenderHash() => r'7386ccc6d6352615ef10e6009422b8e0d8e21a24';
 
 /// Who sent message [seq] of a group, as its bubble shows it; null for
 /// the user's own messages and outside groups, where the chat's title says

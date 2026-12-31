@@ -30,6 +30,13 @@ void main() {
     expect(suggestions.has(friends), isFalse);
   });
 
+  test('leaves out who deleted their account', () {
+    final suggestions = MemberSuggestions.fromChatList(
+      list.update(bob, (chat) => chat.asFormer()),
+    );
+    expect(suggestions.people.map((p) => p.topic), [carol]);
+  });
+
   test('matches names by the start of their words, accents aside', () {
     final suggestions = MemberSuggestions.fromChatList(list);
     expect(suggestions.matching('nun').people.map((p) => p.topic), [carol]);

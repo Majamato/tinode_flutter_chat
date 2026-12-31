@@ -24,6 +24,7 @@ import 'package:tinode_flutter_chat/src/offline/data/chat_database.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_session.dart';
 import 'package:tinode_flutter_chat/src/offline/data/chat_store.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/call_page.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/chat_end.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/chat_merge.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/client_id.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/history_page.dart';
@@ -50,6 +51,9 @@ const _maxDeleteLogPages = 20;
 /// Messages the latest catch-up fetches per chat: a chat's first page, as
 /// `historyPageSize`, so opening it afterwards shows a full page at once.
 const _latestPage = 32;
+
+/// The server's code for a user or a chat that doesn't exist.
+const _notFound = 404;
 
 /// Chats the latest catch-up fetches at once.
 const _latestConcurrency = 4;
@@ -151,6 +155,7 @@ final class CachedTinodeSession implements ChatSession {
   final _outbox = StreamController<OutboxEvent>.broadcast(sync: true);
   final _deletions = StreamController<TopicDeletion>.broadcast(sync: true);
   final _storedChanges = StreamController<String>.broadcast(sync: true);
+  final _endedChats = StreamController<ChatEnd>.broadcast(sync: true);
 
   /// The tail of the writes queued by arriving events.
   Future<void> _writes = Future.value();
@@ -304,7 +309,8 @@ final class CachedTinodeSession implements ChatSession {
   Future<LoginResult> loginToken(String token) => _remote.loginToken(token);
 
   /// Counted in [_held] too, from the moment it is asked. Throws a
-  /// [FormerGroupException] for a group the user is no longer in.
+  /// [FormerChatException] for a group the user is no longer in, or a direct
+  /// chat whose other user deleted their account.
   @override
   Future<String> attach(String topic) async {
     _hold(topic);
@@ -320,6 +326,10 @@ final class CachedTinodeSession implements ChatSession {
   /// the user was removed from meanwhile would take them back. So a group
   /// this device knows is asked for first, unless this link's chat list
   /// told already.
+  ///
+  /// A chat this device knows and the server doesn't (404) came to its end
+  /// untold: the server tells an account's deletion only to a chat it has
+  /// loaded, and a deleted group only to members online then.
   Future<String> _attach(String topic) async {
     if (TopicKind.of(topic) == TopicKind.group && !_remote.isAttached(topic)) {
       await _writes;
@@ -327,10 +337,63 @@ final class CachedTinodeSession implements ChatSession {
       if (known != null &&
           (known.deleted != null || !_membershipKnown) &&
           await chat(topic) == null) {
-        throw const FormerGroupException();
+        throw const FormerChatException();
       }
     }
-    return _remote.attach(topic);
+    final String attached;
+    try {
+      attached = await _remote.attach(topic);
+    } on ServerException catch (e) {
+      if (e.code != _notFound || !await _loseKnown(topic)) {
+        rethrow;
+      }
+      throw const FormerChatException();
+    }
+    unawaited(_regainChat(topic));
+    return attached;
+  }
+
+  /// The server doesn't know [topic]: whether it is a chat this device
+  /// knows, and so has lost now.
+  Future<bool> _loseKnown(String topic) async {
+    await _writes;
+    final known = await _store.chat(topic);
+    if (known == null) {
+      return false;
+    }
+    if (known.deleted == null) {
+      await _write(() => _loseChat(topic));
+    }
+    return true;
+  }
+
+  /// The server attached the direct chat [topic]: if it was lost, the other
+  /// user's account is back, e.g. from a backup, and the chat goes on.
+  Future<void> _regainChat(String topic) async {
+    if (TopicKind.of(topic) != TopicKind.direct) {
+      return;
+    }
+    try {
+      await _writes;
+      if (await _isFormer(topic)) {
+        await chat(topic);
+      }
+    } on Object catch (e, stackTrace) {
+      _log('Could not take $topic back', e, stackTrace);
+    }
+  }
+
+  /// Whether the server says that the user [userId] doesn't exist; null when
+  /// it can't tell.
+  Future<bool?> _isAccountDeleted(String userId) async {
+    try {
+      await _remote.description(userId);
+      return false;
+    } on ServerException catch (e) {
+      return e.code == _notFound ? true : null;
+    } on Object {
+      return null;
+    }
   }
 
   @override
@@ -557,6 +620,9 @@ final class CachedTinodeSession implements ChatSession {
   @override
   Stream<String> get storedChanges => _storedChanges.stream;
 
+  @override
+  Stream<ChatEnd> get endedChats => _endedChats.stream;
+
   // Chat list.
 
   @override
@@ -606,6 +672,7 @@ final class CachedTinodeSession implements ChatSession {
         }
       }
     }
+    await _loseDeletedAccounts();
     _membershipKnown = _remote.status is Connected;
     final online = {
       for (final chat in fetched)
@@ -624,6 +691,28 @@ final class CachedTinodeSession implements ChatSession {
         withPresence(chat, online: online.contains(chat.topic)),
     ];
   }
+
+  /// The server goes on listing a direct chat whose other user deleted their
+  /// account, with its counters and without a name. A user without a name
+  /// looks the same, so each such chat is asked about.
+  Future<void> _loseDeletedAccounts() async {
+    final nameless = [
+      for (final chat in await _store.chats())
+        if (_isDirect(chat) && chat.deleted == null && _isNameless(chat))
+          chat.topic!,
+    ];
+    await Future.wait([
+      for (final topic in nameless)
+        _isAccountDeleted(topic).then((deleted) async {
+          if (deleted ?? false) {
+            await _write(() => _loseChat(topic));
+          }
+        }),
+    ]);
+  }
+
+  static bool _isNameless(Subscription chat) =>
+      chat.public?.name?.trim().isEmpty ?? true;
 
   /// Drops the calls of the [logged] chats that a full list, [fetched], no
   /// longer has: they went while this log wasn't listening. An empty list
@@ -703,6 +792,15 @@ final class CachedTinodeSession implements ChatSession {
       fetched = withoutPresence(fetched);
     }
     final chat = fetched;
+    if (_isDirect(chat) &&
+        _isNameless(chat) &&
+        (await _isAccountDeleted(topic) ?? await _isFormer(topic))) {
+      await _write(() async {
+        await _store.mergeChats([chat], stubs: false);
+        await _loseChat(topic);
+      });
+      return _store.chat(topic);
+    }
     await _write(() => _store.mergeChats([chat], stubs: false));
     await _writes;
     return switch (await _store.chat(topic)) {
@@ -1389,7 +1487,7 @@ final class CachedTinodeSession implements ChatSession {
   Future<bool> _drainTopic(String topic, List<OutboxEntry> entries) async {
     try {
       await _attach(topic);
-    } on FormerGroupException {
+    } on FormerChatException {
       // Its entries went with it.
       return true;
     } on Object catch (e) {
@@ -2094,7 +2192,8 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
-  /// Whether [topic] is a group the user is no longer in.
+  /// Whether [topic] is a group the user is no longer in, or a direct chat
+  /// whose other user deleted their account.
   Future<bool> _isFormer(String topic) async =>
       (await _store.chat(topic))?.deleted != null;
 
@@ -2272,7 +2371,7 @@ final class CachedTinodeSession implements ChatSession {
     }
     try {
       await _attach(topic);
-    } on FormerGroupException {
+    } on FormerChatException {
       return true;
     } on ConnectionClosedException {
       return false;
@@ -2414,11 +2513,9 @@ final class CachedTinodeSession implements ChatSession {
       case PresMessage(topic: 'me', event: PresenceEvent.gone)
           when source != null:
         unawaited(
-          _write(
-            () => TopicKind.of(source) == TopicKind.group
-                ? _loseChat(source)
-                : _forgetChat(source),
-          ),
+          TopicKind.of(source) == TopicKind.group
+              ? _write(() => _loseChat(source))
+              : _onDirectGone(source),
         );
       case PresMessage(topic: 'me', event: PresenceEvent.offline)
           when source != null && keepsPresence:
@@ -2472,13 +2569,41 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
+  /// The direct chat [topic] is gone: the user deleted it on another device,
+  /// or the other user deleted their account. The server says the same for
+  /// both, but only in the first case is the user's own side gone too, which
+  /// it is before the server tells. The other user's account may still be
+  /// there for a moment, so asking about that would be too early. Without an
+  /// answer the next sync or attach tells.
+  Future<void> _onDirectGone(String topic) async {
+    final Subscription? own;
+    try {
+      own = await _remote.chat(topic);
+    } on Object catch (e, stackTrace) {
+      _log('Could not ask why $topic is gone', e, stackTrace);
+      return;
+    }
+    await _write(() async {
+      if (own != null) {
+        await _loseChat(topic);
+        return;
+      }
+      await _forgetChat(topic);
+      _ended(ChatEnd.forgotten(topic));
+    });
+  }
+
   /// The user is no longer in the group [topic]: removed, left on another
-  /// device, or it was deleted. What is here of it stays to be read; what
-  /// waited to be sent goes.
+  /// device, or it was deleted. Or the other user of the direct chat [topic]
+  /// deleted their account. What is here of it stays to be read; what waited
+  /// to be sent goes.
   Future<void> _loseChat(String topic) async {
     await _store.loseChat(topic);
     await _dropOutgoing(topic);
     _changed(topic);
+    if (await _store.chat(topic) case final kept?) {
+      _ended(ChatEnd.lost(kept));
+    }
   }
 
   /// The chat was deleted, or the user left it here: its cache, calls, kept
@@ -2617,6 +2742,12 @@ final class CachedTinodeSession implements ChatSession {
     }
   }
 
+  void _ended(ChatEnd end) {
+    if (!_closed) {
+      _endedChats.add(end);
+    }
+  }
+
   void _emit(OutboxEvent event) {
     if (!_closed) {
       _outbox.add(event);
@@ -2658,6 +2789,7 @@ final class CachedTinodeSession implements ChatSession {
     unawaited(_outbox.close());
     unawaited(_deletions.close());
     unawaited(_storedChanges.close());
+    unawaited(_endedChats.close());
   }
 
   /// The seqs a history request answered for: `since <= seq < before`, cut

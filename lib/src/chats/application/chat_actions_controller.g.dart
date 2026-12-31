@@ -71,7 +71,7 @@ final class ChatActionsControllerProvider
 }
 
 String _$chatActionsControllerHash() =>
-    r'fc3c41de7680b32e93df918169ba6bf8f17f07e7';
+    r'726df4e6dc8712b129e07153029e0618270f0508';
 
 /// What the chat info screen does to one chat: deleting or leaving it, and
 /// removing members. Loading while one runs, an error when it failed.

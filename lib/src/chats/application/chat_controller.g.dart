@@ -13,8 +13,9 @@ part of 'chat_controller.dart';
 /// marks what the user sees as read, once the app is on screen. Each attach
 /// also syncs the chat's members. Detaches when the chat screen closes.
 ///
-/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-/// cache holds, without asking the server.
+/// A group the user is no longer in, or a direct chat whose other user
+/// deleted their account (`ChatSummary.isFormer`), shows what the cache
+/// holds.
 
 @ProviderFor(ChatController)
 final chatControllerProvider = ChatControllerFamily._();
@@ -24,8 +25,9 @@ final chatControllerProvider = ChatControllerFamily._();
 /// marks what the user sees as read, once the app is on screen. Each attach
 /// also syncs the chat's members. Detaches when the chat screen closes.
 ///
-/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-/// cache holds, without asking the server.
+/// A group the user is no longer in, or a direct chat whose other user
+/// deleted their account (`ChatSummary.isFormer`), shows what the cache
+/// holds.
 final class ChatControllerProvider
     extends $NotifierProvider<ChatController, ChatState> {
   /// One open chat: shows what the cache holds, attaches to the topic,
@@ -33,8 +35,9 @@ final class ChatControllerProvider
   /// marks what the user sees as read, once the app is on screen. Each attach
   /// also syncs the chat's members. Detaches when the chat screen closes.
   ///
-  /// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-  /// cache holds, without asking the server.
+  /// A group the user is no longer in, or a direct chat whose other user
+  /// deleted their account (`ChatSummary.isFormer`), shows what the cache
+  /// holds.
   ChatControllerProvider._({
     required ChatControllerFamily super.from,
     required String super.argument,
@@ -79,15 +82,16 @@ final class ChatControllerProvider
   }
 }
 
-String _$chatControllerHash() => r'e1ddfad2b3cd21a95de63d53378f54e95c5daa15';
+String _$chatControllerHash() => r'4fa8fd9b69261bdf6eb3b33a13b027e224e88c7e';
 
 /// One open chat: shows what the cache holds, attaches to the topic,
 /// catches up with the server, merges live messages and the outbox, and
 /// marks what the user sees as read, once the app is on screen. Each attach
 /// also syncs the chat's members. Detaches when the chat screen closes.
 ///
-/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-/// cache holds, without asking the server.
+/// A group the user is no longer in, or a direct chat whose other user
+/// deleted their account (`ChatSummary.isFormer`), shows what the cache
+/// holds.
 
 final class ChatControllerFamily extends $Family
     with
@@ -112,8 +116,9 @@ final class ChatControllerFamily extends $Family
   /// marks what the user sees as read, once the app is on screen. Each attach
   /// also syncs the chat's members. Detaches when the chat screen closes.
   ///
-  /// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-  /// cache holds, without asking the server.
+  /// A group the user is no longer in, or a direct chat whose other user
+  /// deleted their account (`ChatSummary.isFormer`), shows what the cache
+  /// holds.
 
   ChatControllerProvider call(String topic) =>
       ChatControllerProvider._(argument: topic, from: this);
@@ -127,8 +132,9 @@ final class ChatControllerFamily extends $Family
 /// marks what the user sees as read, once the app is on screen. Each attach
 /// also syncs the chat's members. Detaches when the chat screen closes.
 ///
-/// A group the user is no longer in (`ChatSummary.isFormer`) shows what the
-/// cache holds, without asking the server.
+/// A group the user is no longer in, or a direct chat whose other user
+/// deleted their account (`ChatSummary.isFormer`), shows what the cache
+/// holds.
 
 abstract class _$ChatController extends $Notifier<ChatState> {
   late final _$args = ref.$arg as String;

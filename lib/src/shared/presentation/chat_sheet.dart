@@ -4,14 +4,19 @@ import 'package:flutter/material.dart';
 /// bottom sheet with a drag handle: it dims the screen, closes on a tap
 /// outside or a drag down, and completes with the value the sheet pops
 /// with. The one way the chat opens a sheet.
+///
+/// Material lets a sheet be 9/16 of the screen at most. With [fitContent]
+/// it grows as tall as its content, up to the status bar.
 Future<T?> showChatSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
+  bool fitContent = false,
 }) => showModalBottomSheet<T>(
   context: context,
   builder: builder,
   showDragHandle: true,
   useSafeArea: true,
+  isScrollControlled: fitContent,
 );
 
 /// The content of a sheet opened by [showChatSheet]: an optional [title]

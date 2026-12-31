@@ -231,8 +231,9 @@ void main() {
   Future<void> openThenLose(
     WidgetTester tester,
     String title,
-    String topic,
-  ) async {
+    String topic, {
+    bool elsewhere = false,
+  }) async {
     await pumpTinodeChat(
       tester,
       session,
@@ -241,6 +242,9 @@ void main() {
     await tester.tap(find.text(title));
     await tester.pumpAndSettle();
 
+    if (elsewhere) {
+      session.chats.removeWhere((c) => c.topic == topic);
+    }
     session.emitPresence(
       PresMessage(topic: 'me', event: PresenceEvent.gone, source: topic),
     );
@@ -283,12 +287,93 @@ void main() {
     expect(find.text(strings.formerGroup), findsOneWidget);
   });
 
-  testWidgets('an open direct chat that is gone says so, without a '
-      'composer', (tester) async {
-    await openThenLose(tester, 'Bob', bob);
+  testWidgets('an open direct chat deleted on another device says so, '
+      'without a composer', (tester) async {
+    await openThenLose(tester, 'Bob', bob, elsewhere: true);
 
     expect(find.text(strings.chatGone), findsOneWidget);
     expect(find.text(strings.retry), findsNothing);
     expect(find.text(strings.messageHint), findsNothing);
+  });
+
+  testWidgets('an open direct chat whose other user deleted their account '
+      'says so, keeps its messages and can be deleted', (tester) async {
+    await openThenLose(tester, 'Bob', bob);
+
+    expect(find.text('message 1'), findsOneWidget);
+    expect(find.text(strings.accountDeleted), findsOneWidget);
+    expect(find.text(strings.messageHint), findsNothing);
+    expect(find.byTooltip(strings.voiceCall), findsNothing);
+    expect(find.byTooltip(strings.videoCall), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: find.byType(ChatHeader), matching: find.text('Bob')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.deleteChat));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.deleteFormerGroupConfirm), findsOneWidget);
+    await confirm(tester, strings.deleteChat);
+    expect(session.deletedChats, [bob]);
+    expect(find.text(strings.chatListTitle), findsOneWidget);
+    expect(find.text('Bob'), findsNothing);
+  });
+
+  testWidgets('after signing in again, a chat with a deleted account has no '
+      'name, nothing unread and no messages', (tester) async {
+    session
+      ..erased.add(bob)
+      ..chats.removeWhere((c) => c.topic == bob)
+      ..chats.add(chat(bob, lastSeq: 4, lastMessageAt: at(1), nameless: true));
+    await pumpTinodeChat(
+      tester,
+      session,
+      credentials: TinodeCredentials.token(session.token),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.deletedAccount), findsOneWidget);
+    expect(find.text(strings.accountDeleted), findsOneWidget);
+    expect(find.text(bob), findsNothing);
+    expect(find.text('4'), findsNothing);
+
+    await tester.tap(find.text(strings.deletedAccount));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.chatMessagesGone), findsOneWidget);
+    expect(find.text(strings.accountDeleted), findsOneWidget);
+    expect(find.text(strings.messageHint), findsNothing);
+  });
+
+  testWidgets('a group names who left, and says whose account was deleted', (
+    tester,
+  ) async {
+    session.memberLists[friends] = [
+      member(alice, name: 'Alice', mode: 'JRWPASDO'),
+    ];
+    session
+      ..histories[friends] = [
+        message(friends, 1),
+        message(friends, 2, from: carol),
+      ]
+      ..chats.removeWhere((c) => c.topic == friends)
+      ..chats.add(
+        chat(friends, name: 'Friends', lastSeq: 2, lastMessageAt: at(2)),
+      )
+      ..erased.add(bob)
+      ..descriptions[carol] = const TopicDescription(
+        public: Profile(name: 'Carol'),
+      );
+    await pumpTinodeChat(
+      tester,
+      session,
+      credentials: TinodeCredentials.token(session.token),
+    );
+    await tester.tap(find.text('Friends'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.deletedAccount), findsOneWidget);
+    expect(find.text('Carol'), findsOneWidget);
+    expect(find.text(strings.unknownMember), findsNothing);
+    expect(session.calls.where((c) => c == 'description $bob'), hasLength(1));
   });
 }

@@ -114,6 +114,27 @@ void main() {
     handle.dispose();
   });
 
+  for (final (language, strings) in [
+    ('English', const TinodeChatStrings()),
+    ('Spanish', const TinodeChatStrings.es()),
+    ('French', const TinodeChatStrings.fr()),
+  ]) {
+    testWidgets('a small phone shows all of the longest warning in $language', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(360, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await ask(tester, message: strings.deleteAccountConfirm);
+
+      final text = tester.getRect(find.text(strings.deleteAccountConfirm));
+      final shown = tester.getRect(find.byType(SingleChildScrollView));
+      expect(shown.contains(text.topLeft), isTrue);
+      expect(shown.bottom, greaterThanOrEqualTo(text.bottom));
+    });
+  }
+
   for (final brightness in Brightness.values) {
     testWidgets(
       'a long message scrolls above the buttons in ${brightness.name}',

@@ -9,19 +9,22 @@ part of 'found_sender.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Who sent a message found in [topic], from the user ID [from]. A group
-/// member's name comes from the chat's members, kept on the device.
+/// member's name comes from the chat's members, kept on the device; that of
+/// someone no longer in it from the server.
 
 @ProviderFor(foundSender)
 final foundSenderProvider = FoundSenderFamily._();
 
 /// Who sent a message found in [topic], from the user ID [from]. A group
-/// member's name comes from the chat's members, kept on the device.
+/// member's name comes from the chat's members, kept on the device; that of
+/// someone no longer in it from the server.
 
 final class FoundSenderProvider
     extends $FunctionalProvider<FoundSender, FoundSender, FoundSender>
     with $Provider<FoundSender> {
   /// Who sent a message found in [topic], from the user ID [from]. A group
-  /// member's name comes from the chat's members, kept on the device.
+  /// member's name comes from the chat's members, kept on the device; that of
+  /// someone no longer in it from the server.
   FoundSenderProvider._({
     required FoundSenderFamily super.from,
     required (String, String?) super.argument,
@@ -73,10 +76,11 @@ final class FoundSenderProvider
   }
 }
 
-String _$foundSenderHash() => r'aea6d699dc3336cb5b0904ea69ca358f80c10ef1';
+String _$foundSenderHash() => r'2aaafd05562e4f99d73bbe64800536e12bd4f3ec';
 
 /// Who sent a message found in [topic], from the user ID [from]. A group
-/// member's name comes from the chat's members, kept on the device.
+/// member's name comes from the chat's members, kept on the device; that of
+/// someone no longer in it from the server.
 
 final class FoundSenderFamily extends $Family
     with $FunctionalFamilyOverride<FoundSender, (String, String?)> {
@@ -90,7 +94,8 @@ final class FoundSenderFamily extends $Family
       );
 
   /// Who sent a message found in [topic], from the user ID [from]. A group
-  /// member's name comes from the chat's members, kept on the device.
+  /// member's name comes from the chat's members, kept on the device; that of
+  /// someone no longer in it from the server.
 
   FoundSenderProvider call(String topic, String? from) =>
       FoundSenderProvider._(argument: (topic, from), from: this);

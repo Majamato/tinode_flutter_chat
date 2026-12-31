@@ -1,5 +1,7 @@
 import 'package:tinode_flutter_chat/src/chats/domain/chat_member.dart';
+import 'package:tinode_flutter_chat/src/chats/domain/former_member.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/avatar_image.dart';
+import 'package:tinode_flutter_chat/src/shared/domain/initials.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/value_object.dart';
 
 /// Who sent a message in a group, as its bubble shows it: the name on the
@@ -12,19 +14,23 @@ final class MessageSender with ValueObject {
     this.name,
     this.initials = '',
     this.photo,
+    this.accountDeleted = false,
   });
 
-  /// [member] is null while the sender is not known yet.
+  /// [member] is null while the sender is not known yet, and once they are
+  /// no longer in the group: [former] is who they are then, if known.
   factory MessageSender.of(
     String userId,
     ChatMember? member, {
     required bool showName,
     required bool showAvatar,
+    FormerMember? former,
   }) => MessageSender(
     userId: userId,
-    name: member?.name,
-    initials: member?.initials ?? '',
-    photo: member?.photo,
+    name: member?.name ?? former?.name,
+    initials: member?.initials ?? initialsOf(former?.name ?? ''),
+    photo: member?.photo ?? former?.photo,
+    accountDeleted: former?.accountDeleted ?? false,
     showName: showName,
     showAvatar: showAvatar,
   );
@@ -35,6 +41,9 @@ final class MessageSender with ValueObject {
   final String? name;
   final String initials;
   final AvatarImage? photo;
+
+  /// They deleted their account: nobody can tell who they were.
+  final bool accountDeleted;
 
   /// The message starts a run of messages from this sender.
   final bool showName;
@@ -51,6 +60,7 @@ final class MessageSender with ValueObject {
     name,
     initials,
     photo,
+    accountDeleted,
     showName,
     showAvatar,
   ];

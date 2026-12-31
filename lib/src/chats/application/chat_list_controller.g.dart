@@ -129,7 +129,7 @@ final class ChatListControllerProvider
 }
 
 String _$chatListControllerHash() =>
-    r'551c95f000a16be1ffd42e6160e6ed62ce9fe32b';
+    r'342f3e3b84b6b9ea29d274b8428017df3eac013d';
 
 /// The chat list of the logged-in user: shown from the cache first, then
 /// synced with the server, kept current from `me` presence and from the

@@ -349,7 +349,7 @@ void main() {
   });
 
   test('a chat that is gone drops its queue and staged files', () async {
-    remote.emitStatus(const Suspended());
+    remote.holdUpload = Completer();
     final events = <OutboxEvent>[];
     session.outbox.listen(events.add);
     await session.sendAttachment(bob, notes());
@@ -357,6 +357,7 @@ void main() {
     await idle();
     expect(files.stagedIds, hasLength(2));
 
+    remote.chats.removeWhere((c) => c.topic == bob);
     remote.emitPresence(
       const PresMessage(topic: 'me', event: PresenceEvent.gone, source: bob),
     );
@@ -423,6 +424,7 @@ void main() {
 
     test('goes with its chat', () async {
       final (_, url) = await sendRecording();
+      remote.chats.removeWhere((c) => c.topic == bob);
       remote.emitPresence(
         const PresMessage(topic: 'me', event: PresenceEvent.gone, source: bob),
       );

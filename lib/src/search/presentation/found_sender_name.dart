@@ -21,7 +21,10 @@ class FoundSenderName extends ConsumerWidget {
       FoundSenderKind.chat => ChatTitle(topic: topic),
       FoundSenderKind.own => Text(strings.youLabel),
       FoundSenderKind.member => Text(
-        sender.name ?? strings.unknownMember,
+        sender.name ??
+            (sender.accountDeleted
+                ? strings.deletedAccount
+                : strings.unknownMember),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

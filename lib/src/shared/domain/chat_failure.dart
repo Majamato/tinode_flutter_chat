@@ -10,13 +10,13 @@ final class ConnectionLostException implements Exception {
   String toString() => 'ConnectionLostException()';
 }
 
-/// The user is no longer in the group: only what the device has of it can
-/// be read.
-final class FormerGroupException implements Exception {
-  const FormerGroupException();
+/// The user is no longer in the group, or the other user of the direct chat
+/// deleted their account: only what the device has of it can be read.
+final class FormerChatException implements Exception {
+  const FormerChatException();
 
   @override
-  String toString() => 'FormerGroupException()';
+  String toString() => 'FormerChatException()';
 }
 
 /// A file is over the server's size limit, [limit] bytes; it was not
@@ -90,7 +90,7 @@ enum ChatFailure {
   static ChatFailure of(Object error) => switch (error) {
     ServerUnreachableException() => unreachable,
     ConnectionLostException() || ConnectionClosedException() => connectionLost,
-    FormerGroupException() => gone,
+    FormerChatException() => gone,
     FileTooLargeException() ||
     VideoTooLongException() ||
     ServerException(code: 413) => tooLarge,

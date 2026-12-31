@@ -10,12 +10,12 @@ import 'package:tinode_flutter_chat/src/shared/presentation/icons/tinode_chat_ic
 import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_strings.dart';
 import 'package:tinode_flutter_chat/src/shared/presentation/theme/tinode_chat_theme.dart';
 
-/// The line under a chat's name: that the user is no longer in the group;
-/// or who is typing, in the link colour; else the newest message, after
-/// "You" when the user sent it, in any chat, or its sender in a group, and
-/// with an icon for what it is. A newer message that isn't on this device
-/// yet shows once it is cached; until then the line keeps the cached one,
-/// or nothing when there is none.
+/// The line under a chat's name: that the user is no longer in the group, or
+/// that the other user deleted their account; or who is typing, in the link
+/// colour; else the newest message, after "You" when the user sent it, in
+/// any chat, or its sender in a group, and with an icon for what it is. A
+/// newer message that isn't on this device yet shows once it is cached;
+/// until then the line keeps the cached one, or nothing when there is none.
 ///
 /// Rebuilds when the cached newest message changes, not with every
 /// `pres msg`.
@@ -36,10 +36,16 @@ class ChatPreviewLine extends ConsumerWidget {
       return TypingIndicator(topic: topic, style: style);
     }
     final strings = TinodeChatStrings.of(context);
-    if (ref.watch(
-      chatSummaryProvider(topic).select((chat) => chat?.isFormer ?? false),
-    )) {
-      return _line(Text(strings.formerGroup), style);
+    final (isFormer, accountDeleted) = ref.watch(
+      chatSummaryProvider(topic).select(
+        (chat) => (chat?.isFormer ?? false, chat?.accountDeleted ?? false),
+      ),
+    );
+    if (isFormer) {
+      return _line(
+        Text(accountDeleted ? strings.accountDeleted : strings.formerGroup),
+        style,
+      );
     }
     final preview = ref.watch(chatPreviewProvider(topic));
     if (preview == null) {

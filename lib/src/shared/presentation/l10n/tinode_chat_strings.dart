@@ -57,6 +57,9 @@ class TinodeChatStrings {
     this.backToChats = 'Back to chats',
     this.readOnly = 'Only admins can post here.',
     this.formerGroup = "You're no longer in this group.",
+    this.deletedAccount = 'Deleted account',
+    this.accountDeleted = 'This account was deleted.',
+    this.chatMessagesGone = 'Its messages are no longer available.',
     this.unreachable = 'Cannot reach the chat server.',
     this.connectionLost = 'The connection to the chat server was lost.',
     this.badCredentials = 'Wrong login or password.',
@@ -239,7 +242,8 @@ class TinodeChatStrings {
     this.deleteAccount = 'Delete account',
     this.deleteAccountConfirmTitle = 'Delete your account?',
     this.deleteAccountConfirm =
-        'Your chats and messages go with it. This cannot be undone.',
+        'Groups you own are deleted for everyone. Messages you sent stay with '
+        'the people you wrote to. This cannot be undone.',
     this.chatInfo = 'Chat info',
     this.members = 'Members',
     this.ownerLabel = 'Owner',
@@ -345,6 +349,9 @@ class TinodeChatStrings {
     this.backToChats = 'Volver a los chats',
     this.readOnly = 'Solo los administradores pueden publicar aquí.',
     this.formerGroup = 'Ya no estás en este grupo.',
+    this.deletedAccount = 'Cuenta eliminada',
+    this.accountDeleted = 'Esta cuenta fue eliminada.',
+    this.chatMessagesGone = 'Sus mensajes ya no están disponibles.',
     this.unreachable = 'No se puede conectar con el servidor de chat.',
     this.connectionLost = 'Se perdió la conexión con el servidor de chat.',
     this.badCredentials = 'Usuario o contraseña incorrectos.',
@@ -530,7 +537,9 @@ class TinodeChatStrings {
     this.deleteAccount = 'Eliminar cuenta',
     this.deleteAccountConfirmTitle = '¿Eliminar tu cuenta?',
     this.deleteAccountConfirm =
-        'Tus chats y mensajes se eliminarán con ella. No se puede deshacer.',
+        'Los grupos que te pertenecen se eliminarán para todos. Los mensajes '
+        'que enviaste seguirán en los chats de las demás personas. No se '
+        'puede deshacer.',
     this.chatInfo = 'Información del chat',
     this.members = 'Miembros',
     this.ownerLabel = 'Propietario',
@@ -639,6 +648,9 @@ class TinodeChatStrings {
     this.backToChats = 'Retour aux discussions',
     this.readOnly = 'Seuls les administrateurs peuvent publier ici.',
     this.formerGroup = 'Vous ne faites plus partie de ce groupe.',
+    this.deletedAccount = 'Compte supprimé',
+    this.accountDeleted = 'Ce compte a été supprimé.',
+    this.chatMessagesGone = 'Ses messages ne sont plus disponibles.',
     this.unreachable = 'Impossible de joindre le serveur de discussion.',
     this.connectionLost = 'La connexion au serveur de discussion a été perdue.',
     this.badCredentials = 'Identifiant ou mot de passe incorrect.',
@@ -828,7 +840,8 @@ class TinodeChatStrings {
     this.deleteAccount = 'Supprimer le compte',
     this.deleteAccountConfirmTitle = 'Supprimer votre compte\u00A0?',
     this.deleteAccountConfirm =
-        'Vos discussions et vos messages seront supprimés avec lui. '
+        'Les groupes dont vous êtes propriétaire seront supprimés pour tous. '
+        'Les messages que vous avez envoyés restent chez leurs destinataires. '
         'Cette action est irréversible.',
     this.chatInfo = 'Infos de la discussion',
     this.members = 'Membres',
@@ -1034,6 +1047,19 @@ class TinodeChatStrings {
   /// user is no longer in: they were removed, left on another device, or it
   /// was deleted. The server doesn't say which.
   final String formerGroup;
+
+  /// In place of the name of someone who deleted their account, when this
+  /// device doesn't know it: a direct chat's title, or a message's sender in
+  /// a group.
+  final String deletedAccount;
+
+  /// In place of the composer, and in the chat list, once the other user of
+  /// a direct chat deleted their account.
+  final String accountDeleted;
+
+  /// In place of the messages of such a chat, when none are on this device:
+  /// the server gives them to nobody any more.
+  final String chatMessagesGone;
 
   /// The server could not be reached.
   final String unreachable;

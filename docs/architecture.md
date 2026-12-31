@@ -363,14 +363,33 @@ cache. `CachedTinodeSession` decorates the server session:
   fetches one chat (`get sub` on `me` with `topic`), with its `public`, instead of the list.
   Without `me` attached it asks the chat itself: the server gives the user's own subscription
   and a description of a chat that isn't attached.
-- **Chats that go.** Deleting or leaving a chat (`deleteChat`, `leaveChat`), and `pres gone` on
-  `me` for a direct chat, forget it: its row, members, messages and outbox, staged files included
+- **Chats that go.** Deleting or leaving a chat (`deleteChat`, `leaveChat`), here or on another
+  device, forgets it: its row, members, messages and outbox, staged files included
   (`ChatStore.deleteChat`). The session no longer counts it as attached, nor does the client after
   a reconnect.
+- **Deleted accounts.** When someone deletes their account, the server keeps the other user's side
+  of their direct chat, counters included, but lets nobody attach it (404), so its messages can't
+  be fetched. The chat stays to be read, as a former group does: `loseChat` keeps the name, the
+  photo and the messages, and drops the outbox. If the newest messages aren't here the chat counts
+  as read, since nothing could ever read them. A later sync, which goes on listing it, leaves it
+  lost. The session finds out in three ways:
+  - `pres gone` on `me`, which comes only while the server has the chat loaded, and means either
+    this or that the user deleted the chat on another device. Their own subscription tells: it is
+    gone before the server says so in the second case, and still there in the first. The account
+    itself may still exist for a moment, so it isn't asked about.
+  - A 404 on attaching a chat the cache has. For a group it means that it was deleted, which the
+    server tells only the members online then.
+  - After a list sync, a 404 for the description of a direct chat without a name, as such a chat
+    comes to a fresh device. A user may just have no name, so the list alone doesn't tell.
+
+  Any other answer, or none, changes nothing. `ChatSession.endedChats` publishes the outcome,
+  forgotten or lost; the controllers listen to it, not to `pres gone`, for direct chats. Groups
+  hear nothing when a member's account goes: `formerMemberProvider` asks once per session who a
+  sender outside the (complete) member list is.
 - **Former groups.** A group that goes otherwise (`pres gone`, or `deleted` in a sync: the user was
   removed, left on another device, or the owner deleted it; the server doesn't say which) stays to
   be read. `ChatStore.loseChat` sets its row's `Subscription.deleted`, which a merge keeps until
-  the user is in it again; its outbox goes. Nothing attaches it (`FormerGroupException`), since
+  the user is in it again; its outbox goes. Nothing attaches it (`FormerChatException`), since
   the server takes attaching as joining and would take a removed user back. So before the first
   attach of a known group on each link, unless a list sync told already, `_attach` asks for the
   chat; the client does the same before it attaches a group again after a drop. `forgetChat`
@@ -906,7 +925,9 @@ and
 | The profile can't be read again | Logged; the copy stays |
 | Saving the profile or its photo fails | Text under the profile's fields |
 | Deleting the account, deleting or leaving a chat, or removing a member fails | Notice; nothing changes |
-| An open direct chat is deleted (`pres gone`) | "No longer available" in place of the messages, no composer |
+| An open direct chat is deleted on another device | "No longer available" in place of the messages, no composer |
+| The other user of a direct chat deleted their account | It stays, read only, with a notice in place of the composer and in its row; without messages on this device it says that they are gone |
+| Who a former member of a group is can't be asked, e.g. offline | "Unknown", asked again on the next connect |
 | The user is no longer in a group | It stays, read only, with a notice in place of the composer and in its row |
 | Message search fails | `ErrorRetryView` in place of the results |
 | A message picked from message search can't be shown (deleted, or offline and not cached) | Notice in the chat |

@@ -10,6 +10,8 @@ final epoch = DateTime.utc(2026, 10, 4, 9);
 
 DateTime at(int minutes) => epoch.add(Duration(minutes: minutes));
 
+/// A chat of the user's; [nameless] without a profile, as the server lists
+/// one whose other user deleted their account.
 Subscription chat(
   String topic, {
   String? name,
@@ -22,6 +24,7 @@ Subscription chat(
   bool online = false,
   DateTime? seen,
   ProfilePhoto? photo,
+  bool nameless = false,
 }) => Subscription(
   topic: topic,
   lastSeq: lastSeq,
@@ -30,7 +33,7 @@ Subscription chat(
   lastMessageAt: lastMessageAt,
   online: online,
   seen: seen == null ? null : LastSeen(when: seen, userAgent: 'test'),
-  public: Profile(name: name ?? topic, photo: photo),
+  public: nameless ? null : Profile(name: name ?? topic, photo: photo),
   access: Access(
     want: AccessMode.parse(want ?? mode),
     given: AccessMode.parse(mode),

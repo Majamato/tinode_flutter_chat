@@ -17,7 +17,9 @@ CallerNames? callerNames(Ref ref) {
   }
   return CallerNames({
     for (final chat in list.byTopic.values)
-      if (chat.kind == TopicKind.direct && chat.title != chat.topic)
+      if (chat.kind == TopicKind.direct &&
+          !chat.accountDeleted &&
+          chat.title != chat.topic)
         chat.topic: chat.title,
   });
 }

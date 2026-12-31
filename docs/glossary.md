@@ -74,7 +74,7 @@ sender first in a group), or who is typing. Read from the cache only: the
 **latest catch-up**, a **push fetch** or opening the chat fill it from the server. When the chat
 has messages past it, until then or while offline, the line keeps the
 newest cached message, or nothing when none is cached. For a **former group** it says that the user
-is no longer in it. *In code:* `ChatPreview`,
+is no longer in it, and for a chat with a **deleted account**, that. *In code:* `ChatPreview`,
 `ChatPreviewController`, `ChatPreviewLine`.
 
 **Bubble**
@@ -154,7 +154,15 @@ A group the user is no longer in: removed from it, left on another device, or de
 it, gets nothing new, and is never attached, which would join it again. The user can delete it
 from the device. Left or deleted on this device, a group goes at once instead. *Avoid:* "removed
 group", "lost group". *In code:* `ChatSummary.isFormer`, `Subscription.deleted`,
-`ChatStore.loseChat`, `FormerGroupException`, `ChatExit.deleteFormerGroup`.
+`ChatStore.loseChat`, `FormerChatException`, `ChatExit.deleteFormerGroup`.
+
+**Deleted account**
+The other user of a direct chat deleted their account. The chat stays in the list to be read, with
+their name while this device knows it, and as "Deleted account" after signing in again, when its
+messages are gone too: the server gives them to nobody any more. It has nothing unread that can't
+be read, and nobody can write or call there. The user can delete it, on the server too. In a group,
+the sender of a message whose account is gone. *In code:* `ChatSummary.accountDeleted`,
+`ChatExit.deleteOrphanedChat`, `FormerMember.accountDeleted`.
 
 **Session phase**
 Which screen the session gate shows: connecting, awaiting login, logged in, failed. Without
@@ -205,7 +213,8 @@ when they follow it, so a gap never hides.
 Asking the server for the chat list: once the link is up, the chats changed
 since the newest server time the cache holds ("if modified since"; a device's clock never counts),
 or the whole list when the cache is empty, merged into the cache. A chat goes only when the server
-says so (`deleted` in a listing, `pres gone`). A list cut at the server's 1024 isn't detected. A
+says so (`deleted` in a listing, `pres gone`), and stays, read only, when the other user's account
+is gone. A list cut at the server's 1024 isn't detected. A
 change to one chat (`pres upd`, `pres acs`, a chat new to the list) fetches that
 chat alone. A sync fetches messages only for the direct chats with unread ones (the **latest
 catch-up**). *In code:* `ChatSession.chatList`, `chatListWatermark`, `TinodeSession.chat`,
@@ -344,7 +353,8 @@ server's, which Tinode doesn't tell its clients. *In code:* `TinodeChatFeatures.
 `allowsNewPassword`.
 
 **Delete account**
-Deletes the user on the server, then ends the session like a log out. *In code:*
+Deletes the user on the server, and the groups they own, for everyone, then ends the session like a
+log out. The messages they sent stay with the others: see **Deleted account**. *In code:*
 `SessionController.deleteAccount`, `DeleteAccountController`.
 
 **Chat info**
@@ -361,9 +371,9 @@ Taking someone out of a group, which needs `A`; nobody removes the owner, and no
 themselves (they leave). *In code:* `ChatActionsController.removeMember`, `memberRemovable`.
 
 **Gone chat**
-A chat that was deleted, or the user removed from it, maybe on another device (`pres gone`). It
-leaves the list and the cache; an open one says it is no longer available. *In code:*
-`ChatFailure.gone`.
+A direct chat that the user deleted on another device (`pres gone`). It leaves the list and the
+cache; an open one says it is no longer available. *In code:* `ChatFailure.gone`,
+`ChatEnd.forgotten`.
 
 ## Starting chats
 

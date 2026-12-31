@@ -23,7 +23,9 @@ class ChatActionsController extends _$ChatActionsController {
   /// chat list. Returns whether it is gone.
   Future<bool> exit(ChatExit exit) => _run((session) async {
     switch (exit) {
-      case ChatExit.deleteChat || ChatExit.deleteGroup:
+      case ChatExit.deleteChat ||
+          ChatExit.deleteGroup ||
+          ChatExit.deleteOrphanedChat:
         await session.deleteChat(topic);
       case ChatExit.leaveGroup:
         await session.leaveChat(topic);

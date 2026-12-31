@@ -36,7 +36,11 @@ final class ChatSummary with ValueObject {
     return ChatSummary(
       topic: topic,
       kind: TopicKind.of(topic),
-      title: name == null || name.isEmpty ? topic : name,
+      title: switch (name) {
+        final name? when name.isNotEmpty => name,
+        _ when former && TopicKind.of(topic) == TopicKind.direct => '',
+        _ => topic,
+      },
       photo: AvatarImage.tryParse(subscription.public?.photo),
       lastMessageAt: subscription.lastMessageAt,
       lastSeq: subscription.lastSeq,
@@ -56,7 +60,8 @@ final class ChatSummary with ValueObject {
   final String topic;
   final TopicKind kind;
 
-  /// The profile name, or the topic name when there is none.
+  /// The profile name, or the topic name when there is none. Empty once the
+  /// peer deleted their account, if this device never had their name.
   final String title;
 
   /// The profile photo, when it is sent inline.
@@ -104,8 +109,13 @@ final class ChatSummary with ValueObject {
 
   /// A group the user is no longer in: they were removed, left on another
   /// device, or it was deleted. The chat can be read as far as this device
-  /// has it, and nothing else.
+  /// has it, and nothing else. Or a direct chat; see [accountDeleted].
   final bool isFormer;
+
+  /// The other user of this direct chat deleted their account. What this
+  /// device has of it can be read, and nothing else: the server gives its
+  /// messages to nobody any more.
+  bool get accountDeleted => isFormer && kind == TopicKind.direct;
 
   /// A message of the user's waits in the outbox, or failed. Kept only
   /// while nothing was sent yet in a direct chat, for [isListed].

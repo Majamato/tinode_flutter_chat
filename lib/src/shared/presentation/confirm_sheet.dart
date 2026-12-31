@@ -9,8 +9,9 @@ import 'package:tinode_flutter_chat/src/shared/presentation/l10n/tinode_chat_str
 /// Asks before an action that can't be undone, as a sheet opened by
 /// [showChatSheet]: the [icon] on a circle in the error tint, the [title],
 /// the [message] under it, then a full-width button labelled [action] in
-/// the error colour over a neutral Cancel. A text taller than the sheet
-/// may be scrolls, and the buttons stay in view. Watches nothing.
+/// the error colour over a neutral Cancel. The sheet is as tall as its text
+/// needs, so all of it can be read; one taller than the screen scrolls, and
+/// the buttons stay in view. Watches nothing.
 class ConfirmSheet extends StatelessWidget {
   const ConfirmSheet({
     required this.icon,
@@ -31,6 +32,7 @@ class ConfirmSheet extends StatelessWidget {
   }) async =>
       await showChatSheet<bool>(
         context,
+        fitContent: true,
         builder: (_) => ConfirmSheet(
           icon: icon,
           title: title,

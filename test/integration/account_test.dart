@@ -56,7 +56,9 @@ Future<(ProviderContainer, String login, String userId)> signUp(
       .signUp(login: login, password: 'secret1', name: name);
   container.listen(chatListControllerProvider, (_, _) {});
   addTearDown(() async {
-    if (container.read(sessionControllerProvider).value is SessionLoggedIn) {
+    // Not the value now: right after a deletion it is still the old one.
+    if (await container.read(sessionControllerProvider.future)
+        is SessionLoggedIn) {
       await container.read(sessionControllerProvider.notifier).deleteAccount();
     }
   });

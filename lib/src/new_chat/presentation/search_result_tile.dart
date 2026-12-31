@@ -26,7 +26,11 @@ class SearchResultTile extends StatelessWidget {
     };
     return ListTile(
       leading: ProfileAvatar(initials: result.initials, photo: result.photo),
-      title: Text(result.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        result.title.isEmpty ? strings.deletedAccount : result.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: label == null ? null : Text(label),
       onTap: onTap,
     );

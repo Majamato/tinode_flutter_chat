@@ -1069,7 +1069,7 @@ void main() {
 
       await expectLater(
         cached.attach(friends),
-        throwsA(isA<FormerGroupException>()),
+        throwsA(isA<FormerChatException>()),
       );
       expect(remote.calls, isNot(contains('attach $friends')));
     });

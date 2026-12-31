@@ -6,6 +6,7 @@ import 'package:tinode_flutter_chat/src/attachments/domain/outgoing_attachment.d
 import 'package:tinode_flutter_chat/src/attachments/domain/picked_file.dart';
 import 'package:tinode_flutter_chat/src/attachments/domain/video_trim.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/call_page.dart';
+import 'package:tinode_flutter_chat/src/offline/domain/chat_end.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/history_page.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/latest_message.dart';
 import 'package:tinode_flutter_chat/src/offline/domain/outbox_event.dart';
@@ -38,8 +39,13 @@ abstract interface class ChatSession implements TinodeSession {
 
   /// Drops what this device has of [topic], a group the user is no longer
   /// in (its `Subscription.deleted` is set). Until then it can be read, but
-  /// [attach] refuses it with a `FormerGroupException`. Needs no link.
+  /// [attach] refuses it with a `FormerChatException`, as it does a direct
+  /// chat whose other user deleted their account. Needs no link.
   Future<void> forgetChat(String topic);
+
+  /// The chats that came to their end on the server. For a direct chat `pres
+  /// gone` doesn't say which end it was, so listen here instead.
+  Stream<ChatEnd> get endedChats;
 
   /// The newest cached messages of [topic], without asking the server.
   Future<HistoryPage> storedPage(String topic, {required int limit});

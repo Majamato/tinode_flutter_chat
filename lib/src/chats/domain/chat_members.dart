@@ -11,22 +11,32 @@ import 'package:tinode_flutter_chat/src/chats/domain/message_receipt.dart';
 /// stays quiet.
 @immutable
 final class ChatMembers {
-  const ChatMembers([this.byId = const {}]);
+  const ChatMembers([this.byId = const {}]) : isComplete = false;
+
+  const ChatMembers._(this.byId, {required this.isComplete});
 
   final Map<String, ChatMember> byId;
+
+  /// The server gave the whole list: whoever isn't in it is no member.
+  /// Until then they may only be unknown.
+  final bool isComplete;
 
   ChatMember? operator [](String? userId) => byId[userId];
 
   /// The members from a full `get sub`: whoever it leaves out is no longer
-  /// a member.
-  ChatMembers withMembers(Iterable<Subscription> subscriptions) {
+  /// a member. [complete] when it comes from the server, not the cache.
+  ChatMembers withMembers(
+    Iterable<Subscription> subscriptions, {
+    bool complete = false,
+  }) {
     final members = {
       for (final s in subscriptions.where((s) => s.userId != null))
         s.userId!: ChatMember.fromSubscription(s, previous: byId[s.userId]),
     };
-    return const MapEquality<String, ChatMember>().equals(members, byId)
+    return complete == isComplete &&
+            const MapEquality<String, ChatMember>().equals(members, byId)
         ? this
-        : ChatMembers(Map.unmodifiable(members));
+        : ChatMembers._(Map.unmodifiable(members), isComplete: complete);
   }
 
   /// One member, joined or read again.
@@ -50,7 +60,10 @@ final class ChatMembers {
 
   /// [userId] left, or was removed.
   ChatMembers without(String userId) => byId.containsKey(userId)
-      ? ChatMembers(Map.unmodifiable(Map.of(byId)..remove(userId)))
+      ? ChatMembers._(
+          Map.unmodifiable(Map.of(byId)..remove(userId)),
+          isComplete: isComplete,
+        )
       : this;
 
   /// [userId] read or received more, e.g. from an `info`. Unknown users
@@ -110,7 +123,10 @@ final class ChatMembers {
 
   ChatMembers _with(ChatMember member) => byId[member.userId] == member
       ? this
-      : ChatMembers(Map.unmodifiable({...byId, member.userId: member}));
+      : ChatMembers._(
+          Map.unmodifiable({...byId, member.userId: member}),
+          isComplete: isComplete,
+        );
 
   static int _byName(ChatMember a, ChatMember b) => (a.name ?? a.userId)
       .toLowerCase()
@@ -120,8 +136,12 @@ final class ChatMembers {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ChatMembers &&
+          other.isComplete == isComplete &&
           const MapEquality<String, ChatMember>().equals(other.byId, byId);
 
   @override
-  int get hashCode => const MapEquality<String, ChatMember>().hash(byId);
+  int get hashCode => Object.hash(
+    const MapEquality<String, ChatMember>().hash(byId),
+    isComplete,
+  );
 }

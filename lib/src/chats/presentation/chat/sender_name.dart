@@ -15,19 +15,20 @@ class SenderName extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sender = ref.watch(
-      messageSenderProvider(
-        topic,
-        seq,
-      ).select((s) => s == null ? null : (s.name, s.colorIndex)),
+      messageSenderProvider(topic, seq).select(
+        (s) => s == null ? null : (s.name, s.accountDeleted, s.colorIndex),
+      ),
     );
     if (sender == null) {
       return const SizedBox.shrink();
     }
-    final (name, colorIndex) = sender;
+    final (name, accountDeleted, colorIndex) = sender;
+    final strings = TinodeChatStrings.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Text(
-        name ?? TinodeChatStrings.of(context).unknownMember,
+        name ??
+            (accountDeleted ? strings.deletedAccount : strings.unknownMember),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(

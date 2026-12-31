@@ -1,5 +1,19 @@
 ## Unreleased
 
+- **New:** the app says when the other person of a 1:1 chat deleted their account. The chat stays, read only, with their
+  name and its messages, and "This account was deleted." in place of the text field and in the chat list. Before, it
+  vanished with its messages, or looked normal and failed to send.
+- **Fix:** after signing in again, a chat with a deleted account showed as a random ID with unread messages that nothing
+  could clear. It is "Deleted account" now, without unread messages. Deleting it deletes it on the server too.
+- In groups, messages of someone whose account is gone come from "Deleted account", and those of someone who left keep
+  their name. Both said "Unknown".
+- **Fix:** a group whose owner deleted it, or their account, while the user was offline went on looking usable. Opening
+  it, or writing there, now says that they're no longer in it.
+- **Fix:** the warning before deleting the account said that the messages go with it, which they don't. It says now
+  that the groups the user owns are deleted for everyone and that sent messages stay with the others.
+- **Fix:** on a small phone, a longer warning was cut in the sheet that asks before a deletion. The sheet now grows as
+  tall as its text.
+- New texts: `TinodeChatStrings.deletedAccount`, `accountDeleted` and `chatMessagesGone`.
 - **The user's own name and photo show at once** in the settings and the profile, also offline: they are kept in the
   chat cache, whose database goes to version 4. The server is asked only when the settings or the profile show, each
   time, and on a connect while they do. A change shows once its new photo has downloaded, with the old one until then.

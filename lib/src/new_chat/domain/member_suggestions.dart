@@ -5,7 +5,8 @@ import 'package:tinode_flutter_chat/src/new_chat/domain/search_result.dart';
 import 'package:tinode_flutter_chat/src/shared/domain/value_object.dart';
 
 /// The people suggested as members of a new group: the other users of the
-/// user's direct chats, most recent chat first.
+/// user's direct chats, most recent chat first, less those who deleted their
+/// account.
 ///
 /// Compares by value, so a chat list change that touches no direct chat's
 /// name or photo (a message, a read marker, presence) changes nothing.
@@ -17,7 +18,7 @@ final class MemberSuggestions with ValueObject {
         List.unmodifiable([
           for (final topic in list.order)
             if (list.byTopic[topic] case final chat?
-                when chat.kind == TopicKind.direct)
+                when chat.kind == TopicKind.direct && !chat.accountDeleted)
               SearchResult.fromChat(chat),
         ]),
       );

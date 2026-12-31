@@ -39,7 +39,8 @@ final class SearchResult with ValueObject {
   final String topic;
   final TopicKind kind;
 
-  /// The profile name, or [topic] when there is none.
+  /// The profile name, or [topic] when there is none. Empty for a chat whose
+  /// peer deleted their account, as `ChatSummary.title` is.
   final String title;
 
   /// The profile photo, when it is sent inline.

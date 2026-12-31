@@ -4,6 +4,7 @@ import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tinode_dart_client/tinode_dart_client.dart';
 import 'package:tinode_flutter_chat/src/chats/application/chat_controller.dart';
+import 'package:tinode_flutter_chat/src/chats/application/former_member.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_member.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/chat_members.dart';
 import 'package:tinode_flutter_chat/src/chats/domain/message_receipt.dart';
@@ -71,7 +72,7 @@ class ChatMembersController extends _$ChatMembersController {
       final members = await session.members(topic);
       if (lifetime.isActive) {
         _synced = true;
-        state = state.withMembers(members);
+        state = state.withMembers(members, complete: true);
       }
     } on Object {
       // Shown as cached, or without names and receipts.
@@ -171,10 +172,19 @@ MessageSender? messageSender(Ref ref, String topic, int seq) {
     return null;
   }
   final (from, starts, ends) = run;
-  final member = ref.watch(
-    chatMembersControllerProvider(topic).select((members) => members[from]),
+  final (member, left) = ref.watch(
+    chatMembersControllerProvider(topic).select(
+      (members) => (members[from], members.isComplete && members[from] == null),
+    ),
   );
-  return MessageSender.of(from, member, showName: starts, showAvatar: ends);
+  final former = left ? ref.watch(formerMemberProvider(from)).value : null;
+  return MessageSender.of(
+    from,
+    member,
+    former: former,
+    showName: starts,
+    showAvatar: ends,
+  );
 }
 
 /// How far the user's own message [seq] got; null for others' messages.
